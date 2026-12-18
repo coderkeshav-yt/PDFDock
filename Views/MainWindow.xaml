@@ -35,6 +35,58 @@
         <converters:BoolToFontStyleConverter x:Key="BoolToFontStyleConverter" />
         <converters:BoolToUnderlineConverter x:Key="BoolToUnderlineConverter" />
         <converters:NullableWidthToWrapConverter x:Key="NullableWidthToWrapConverter" />
+
+        <Style x:Key="CornerHandleThumbStyle" TargetType="Thumb">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid Background="Transparent">
+                            <Ellipse Width="9" Height="9"
+                                     Fill="#FFFFFF"
+                                     Stroke="#2563EB"
+                                     StrokeThickness="1.75"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EdgeHandleThumbStyle" TargetType="Thumb">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="SizeWE" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid Background="Transparent">
+                            <Border Width="5" Height="16"
+                                    CornerRadius="2.5"
+                                    Background="#FFFFFF"
+                                    BorderBrush="#2563EB"
+                                    BorderThickness="1.5"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Window.InputBindings>
@@ -958,41 +1010,52 @@
                                         </ItemsControl.ItemContainerStyle>
 
                                         <ItemsControl.Resources>
-                                            <!-- Highlight Overlay Template -->
+                                            <!-- Highlight Overlay Template (with 4-Corner Resize Handles) -->
                                             <DataTemplate DataType="{x:Type models:HighlightAnnotationItem}">
-                                                <Border Cursor="SizeAll"
-                                                        MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
-                                                        MouseMove="AnnotationItem_MouseMove"
-                                                        MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
-                                                    <Border.Width>
-                                                        <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
-                                                            <Binding Path="NormalizedWidth" />
-                                                            <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                        </MultiBinding>
-                                                    </Border.Width>
-                                                    <Border.Height>
-                                                        <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
-                                                            <Binding Path="NormalizedHeight" />
-                                                            <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                        </MultiBinding>
-                                                    </Border.Height>
-                                                    <Border.Background>
-                                                        <Binding Path="Color"
-                                                                 Converter="{StaticResource ColorToBrushConverter}"
-                                                                 ConverterParameter="0.38" />
-                                                    </Border.Background>
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="BorderThickness" Value="0" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                    <Setter Property="BorderThickness" Value="1.5" />
-                                                                    <Setter Property="BorderBrush" Value="#2563EB" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                </Border>
+                                                <Grid>
+                                                    <Border Cursor="SizeAll"
+                                                            MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
+                                                            MouseMove="AnnotationItem_MouseMove"
+                                                            MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
+                                                        <Border.Width>
+                                                            <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                                <Binding Path="NormalizedWidth" />
+                                                                <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                            </MultiBinding>
+                                                        </Border.Width>
+                                                        <Border.Height>
+                                                            <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                                <Binding Path="NormalizedHeight" />
+                                                                <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                            </MultiBinding>
+                                                        </Border.Height>
+                                                        <Border.Background>
+                                                            <Binding Path="Color"
+                                                                     Converter="{StaticResource ColorToBrushConverter}"
+                                                                     ConverterParameter="0.38" />
+                                                        </Border.Background>
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="BorderThickness" Value="0" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter Property="BorderThickness" Value="1.5" />
+                                                                        <Setter Property="BorderBrush" Value="#2563EB" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                    </Border>
+
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}" Tag="TopLeft" Cursor="SizeNWSE" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6,-6,0,0"
+                                                           DragStarted="HighlightResizeThumb_DragStarted" DragDelta="HighlightResizeThumb_DragDelta" DragCompleted="HighlightResizeThumb_DragCompleted" />
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}" Tag="TopRight" Cursor="SizeNESW" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-6,0"
+                                                           DragStarted="HighlightResizeThumb_DragStarted" DragDelta="HighlightResizeThumb_DragDelta" DragCompleted="HighlightResizeThumb_DragCompleted" />
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}" Tag="BottomLeft" Cursor="SizeNESW" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-6,0,0,-6"
+                                                           DragStarted="HighlightResizeThumb_DragStarted" DragDelta="HighlightResizeThumb_DragDelta" DragCompleted="HighlightResizeThumb_DragCompleted" />
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}" Tag="BottomRight" Cursor="SizeNWSE" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6"
+                                                           DragStarted="HighlightResizeThumb_DragStarted" DragDelta="HighlightResizeThumb_DragDelta" DragCompleted="HighlightResizeThumb_DragCompleted" />
+                                                </Grid>
                                             </DataTemplate>
 
                                             <!-- Pro Text Overlay Template -->
@@ -1073,55 +1136,83 @@
                                                         </Grid>
                                                     </Border>
 
-                                                    <!-- Clean Selection Chrome + Right-Edge Width Resize Handle -->
+                                                    <!-- Clean Selection Chrome + 4 Corner Scale Handles + Left/Right Wrap Handles -->
                                                     <Border Margin="-4,-3"
                                                             BorderBrush="#2563EB"
-                                                            BorderThickness="1.25"
+                                                            BorderThickness="1.35"
                                                             CornerRadius="3"
                                                             IsHitTestVisible="False"
                                                             Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
 
-                                                    <Thumb HorizontalAlignment="Right"
-                                                           VerticalAlignment="Stretch"
-                                                           Width="9"
-                                                           Margin="0,-3,-8,-3"
-                                                           Cursor="SizeWE"
-                                                           ToolTip="Drag to resize text box width &amp; wrap text"
+                                                    <!-- Left & Right Edge Width Handles (for wrapping) -->
+                                                    <Thumb Style="{StaticResource EdgeHandleThumbStyle}"
+                                                           Tag="Left"
+                                                           HorizontalAlignment="Left"
+                                                           Margin="-9,-3,0,-3"
+                                                           ToolTip="Drag left edge to resize &amp; wrap text"
                                                            DragStarted="TextResizeThumb_DragStarted"
                                                            DragDelta="TextResizeThumb_DragDelta"
-                                                           DragCompleted="TextResizeThumb_DragCompleted">
-                                                        <Thumb.Style>
-                                                            <Style TargetType="Thumb">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                                <Setter Property="Template">
-                                                                    <Setter.Value>
-                                                                        <ControlTemplate TargetType="Thumb">
-                                                                            <Grid Background="Transparent">
-                                                                                <Border Width="6" Height="16"
-                                                                                        CornerRadius="3"
-                                                                                        Background="#FFFFFF"
-                                                                                        BorderBrush="#2563EB"
-                                                                                        BorderThickness="1.5"
-                                                                                        HorizontalAlignment="Center"
-                                                                                        VerticalAlignment="Center" />
-                                                                            </Grid>
-                                                                        </ControlTemplate>
-                                                                    </Setter.Value>
-                                                                </Setter>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Visible" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Thumb.Style>
-                                                    </Thumb>
+                                                           DragCompleted="TextResizeThumb_DragCompleted" />
+
+                                                    <Thumb Style="{StaticResource EdgeHandleThumbStyle}"
+                                                           Tag="Right"
+                                                           HorizontalAlignment="Right"
+                                                           Margin="0,-3,-9,-3"
+                                                           ToolTip="Drag right edge to resize &amp; wrap text"
+                                                           DragStarted="TextResizeThumb_DragStarted"
+                                                           DragDelta="TextResizeThumb_DragDelta"
+                                                           DragCompleted="TextResizeThumb_DragCompleted" />
+
+                                                    <!-- 4 Corner Proportional Font-Scale Handles -->
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}"
+                                                           Tag="TopLeft"
+                                                           Cursor="SizeNWSE"
+                                                           HorizontalAlignment="Left"
+                                                           VerticalAlignment="Top"
+                                                           Margin="-10,-9,0,0"
+                                                           ToolTip="Drag corner to scale text bigger or smaller"
+                                                           DragStarted="TextScaleThumb_DragStarted"
+                                                           DragDelta="TextScaleThumb_DragDelta"
+                                                           DragCompleted="TextScaleThumb_DragCompleted" />
+
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}"
+                                                           Tag="TopRight"
+                                                           Cursor="SizeNESW"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Top"
+                                                           Margin="0,-9,-10,0"
+                                                           ToolTip="Drag corner to scale text bigger or smaller"
+                                                           DragStarted="TextScaleThumb_DragStarted"
+                                                           DragDelta="TextScaleThumb_DragDelta"
+                                                           DragCompleted="TextScaleThumb_DragCompleted" />
+
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}"
+                                                           Tag="BottomLeft"
+                                                           Cursor="SizeNESW"
+                                                           HorizontalAlignment="Left"
+                                                           VerticalAlignment="Bottom"
+                                                           Margin="-10,0,0,-9"
+                                                           ToolTip="Drag corner to scale text bigger or smaller"
+                                                           DragStarted="TextScaleThumb_DragStarted"
+                                                           DragDelta="TextScaleThumb_DragDelta"
+                                                           DragCompleted="TextScaleThumb_DragCompleted" />
+
+                                                    <Thumb Style="{StaticResource CornerHandleThumbStyle}"
+                                                           Tag="BottomRight"
+                                                           Cursor="SizeNWSE"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Bottom"
+                                                           Margin="0,0,-10,-9"
+                                                           ToolTip="Drag corner to scale text bigger or smaller"
+                                                           DragStarted="TextScaleThumb_DragStarted"
+                                                           DragDelta="TextScaleThumb_DragDelta"
+                                                           DragCompleted="TextScaleThumb_DragCompleted" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.Resources>
                                     </ItemsControl>
 
-                                    <!-- Live Highlight Drag Preview -->
+                                    <!-- Live Highlight Drag Preview & Live Scale Badge -->
                                     <Canvas x:Name="HighlightPreviewCanvas"
                                             IsHitTestVisible="False"
                                             ClipToBounds="True">
@@ -1132,6 +1223,16 @@
                                                    StrokeDashArray="4 2"
                                                    RadiusX="2"
                                                    RadiusY="2" />
+                                        <Border x:Name="LiveScaleBadge"
+                                                Visibility="Collapsed"
+                                                Background="#E61E293B"
+                                                CornerRadius="6"
+                                                Padding="8,3">
+                                            <TextBlock x:Name="LiveScaleBadgeText"
+                                                       Foreground="#FFFFFF"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold" />
+                                        </Border>
                                     </Canvas>
                                 </Grid>
                             </Border>
@@ -1171,17 +1272,17 @@
                                     ToolTip="Decrease font size" />
 
                             <ComboBox ItemsSource="{Binding AvailableFontSizes}"
-                                      SelectedItem="{Binding ActiveFontSize, Mode=TwoWay}"
-                                      Width="58"
+                                      IsEditable="True"
+                                      Text="{Binding ActiveFontSize, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                      Width="50"
                                       FontSize="12"
                                       VerticalContentAlignment="Center"
-                                      ToolTip="Font size (points)">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding StringFormat={}{0:0} pt}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
+                                      ToolTip="Font size in points (or drag any corner of the text box)" />
+                            <TextBlock Text="pt"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="3,0,0,0" />
 
                             <Button Style="{StaticResource ToolbarButtonStyle}"
                                     Command="{Binding StepFontSizeCommand}"

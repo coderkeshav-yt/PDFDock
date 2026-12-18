@@ -33,7 +33,26 @@ public partial class MainWindow : Window
 
     private TextAnnotationItem? _activeEditingItem;
     private string _editingInitialText = string.Empty;
+
+    private double _resizeStartNormX;
+    private double _resizeStartNormY;
     private double? _resizeInitialNormWidth;
+    private double _resizeStartRightPx;
+    private string _resizeEdge = "Right";
+
+    private Rect _scaleStartRect;
+    private double _scaleStartFontSize;
+    private double _scaleStartNormX;
+    private double _scaleStartNormY;
+    private double? _scaleStartNormBoxWidth;
+    private string _scaleCorner = "BottomRight";
+
+    private Rect _hlStartRect;
+    private double _hlStartNormX;
+    private double _hlStartNormY;
+    private double _hlStartNormW;
+    private double _hlStartNormH;
+    private string _hlCorner = "BottomRight";
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -452,12 +471,25 @@ public partial class MainWindow : Window
 
     private void TextResizeThumb_DragStarted(object sender, DragStartedEventArgs e)
     {
-        if (sender is Thumb { DataContext: TextAnnotationItem textItem })
+        if (sender is not Thumb { DataContext: TextAnnotationItem textItem } thumb ||
+            _annotationCanvas is null ||
+            _annotationCanvas.ActualWidth <= 0)
         {
-            _resizeInitialNormWidth = textItem.NormalizedBoxWidth;
-            _viewModel.SelectAnnotation(textItem);
-            e.Handled = true;
+            return;
         }
+
+        _resizeEdge = thumb.Tag?.ToString() ?? "Right";
+        _resizeStartNormX = textItem.NormalizedX;
+        _resizeStartNormY = textItem.NormalizedY;
+        _resizeInitialNormWidth = textItem.NormalizedBoxWidth;
+
+        double actualWidthPx = VisualTreeHelper.GetParent(thumb) is FrameworkElement parentGrid && parentGrid.ActualWidth > 0
+            ? parentGrid.ActualWidth
+            : (textItem.NormalizedBoxWidth ?? 0.25) * _annotationCanvas.ActualWidth;
+        _resizeStartRightPx = textItem.NormalizedX * _annotationCanvas.ActualWidth + actualWidthPx;
+
+        _viewModel.SelectAnnotation(textItem);
+        e.Handled = true;
     }
 
     private void TextResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
@@ -469,11 +501,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        double mouseX = Mouse.GetPosition(_annotationCanvas).X;
-        double leftPx = textItem.NormalizedX * _annotationCanvas.ActualWidth;
-        double newWidthPx = Math.Max(36.0, mouseX - leftPx);
-        double maxNormWidth = Math.Max(0.06, 1.0 - textItem.NormalizedX);
-        textItem.NormalizedBoxWidth = Math.Clamp(newWidthPx / _annotationCanvas.ActualWidth, 0.06, maxNormWidth);
+        double canvasW = _annotationCanvas.ActualWidth;
+        double mouseX = Math.Clamp(Mouse.GetPosition(_annotationCanvas).X, 0.0, canvasW);
+
+        if (string.Equals(_resizeEdge, "Left", StringComparison.Ordinal))
+        {
+            double newLeftPx = Math.Clamp(mouseX, 0.0, Math.Max(0.0, _resizeStartRightPx - 36.0));
+            double newWidthPx = Math.Max(36.0, _resizeStartRightPx - newLeftPx);
+            textItem.NormalizedX = Math.Clamp(newLeftPx / canvasW, 0.0, 0.94);
+            textItem.NormalizedBoxWidth = Math.Clamp(newWidthPx / canvasW, 0.06, 1.0 - textItem.NormalizedX);
+        }
+        else
+        {
+            double leftPx = textItem.NormalizedX * canvasW;
+            double newWidthPx = Math.Max(36.0, mouseX - leftPx);
+            double maxNormWidth = Math.Max(0.06, 1.0 - textItem.NormalizedX);
+            textItem.NormalizedBoxWidth = Math.Clamp(newWidthPx / canvasW, 0.06, maxNormWidth);
+        }
+
         e.Handled = true;
     }
 
@@ -481,10 +526,211 @@ public partial class MainWindow : Window
     {
         if (sender is Thumb { DataContext: TextAnnotationItem textItem })
         {
-            _viewModel.CommitTextBoxResize(textItem, _resizeInitialNormWidth, textItem.NormalizedBoxWidth);
+            _viewModel.CommitTextTransform(
+                textItem,
+                _resizeStartNormX,
+                _resizeStartNormY,
+                textItem.FontSizePoints,
+                _resizeInitialNormWidth,
+                textItem.NormalizedX,
+                textItem.NormalizedY,
+                textItem.FontSizePoints,
+                textItem.NormalizedBoxWidth);
             _resizeInitialNormWidth = null;
             e.Handled = true;
         }
+    }
+
+    private void TextScaleThumb_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: TextAnnotationItem textItem } thumb ||
+            _annotationCanvas is null ||
+            _annotationCanvas.ActualWidth <= 0 ||
+            _annotationCanvas.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        double boxW = 100;
+        double boxH = 24;
+        if (VisualTreeHelper.GetParent(thumb) is FrameworkElement parentGrid)
+        {
+            boxW = Math.Max(20, parentGrid.ActualWidth);
+            boxH = Math.Max(16, parentGrid.ActualHeight);
+        }
+
+        _scaleCorner = thumb.Tag?.ToString() ?? "BottomRight";
+        _scaleStartNormX = textItem.NormalizedX;
+        _scaleStartNormY = textItem.NormalizedY;
+        _scaleStartFontSize = textItem.FontSizePoints;
+        _scaleStartNormBoxWidth = textItem.NormalizedBoxWidth;
+        _scaleStartRect = new Rect(
+            textItem.NormalizedX * _annotationCanvas.ActualWidth,
+            textItem.NormalizedY * _annotationCanvas.ActualHeight,
+            boxW,
+            boxH);
+
+        _viewModel.SelectAnnotation(textItem);
+        ShowLiveScaleBadge(textItem.FontSizePoints, Mouse.GetPosition(_annotationCanvas));
+        e.Handled = true;
+    }
+
+    private void TextScaleThumb_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: TextAnnotationItem textItem } ||
+            _annotationCanvas is null ||
+            _annotationCanvas.ActualWidth <= 0 ||
+            _annotationCanvas.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        double canvasW = _annotationCanvas.ActualWidth;
+        double canvasH = _annotationCanvas.ActualHeight;
+        Point mouse = ClampPointToCanvas(Mouse.GetPosition(_annotationCanvas), _annotationCanvas);
+
+        bool movesLeft = _scaleCorner is "TopLeft" or "BottomLeft";
+        bool movesTop = _scaleCorner is "TopLeft" or "TopRight";
+
+        double anchorX = movesLeft ? _scaleStartRect.Right : _scaleStartRect.Left;
+        double anchorY = movesTop ? _scaleStartRect.Bottom : _scaleStartRect.Top;
+
+        double dragW = Math.Max(18.0, movesLeft ? anchorX - mouse.X : mouse.X - anchorX);
+        double dragH = Math.Max(14.0, movesTop ? anchorY - mouse.Y : mouse.Y - anchorY);
+
+        double scaleX = dragW / Math.Max(18.0, _scaleStartRect.Width);
+        double scaleY = dragH / Math.Max(14.0, _scaleStartRect.Height);
+        double rawScale = (scaleX + scaleY) * 0.5;
+
+        double nextFontSize = Math.Clamp(Math.Round(_scaleStartFontSize * rawScale), 8.0, 96.0);
+        double actualScale = nextFontSize / Math.Max(1.0, _scaleStartFontSize);
+
+        textItem.FontSizePoints = nextFontSize;
+        if (_scaleStartNormBoxWidth is { } startNormW)
+        {
+            textItem.NormalizedBoxWidth = Math.Clamp(startNormW * actualScale, 0.06, 1.0);
+        }
+
+        double scaledW = _scaleStartRect.Width * actualScale;
+        double scaledH = _scaleStartRect.Height * actualScale;
+        double newLeft = movesLeft ? anchorX - scaledW : anchorX;
+        double newTop = movesTop ? anchorY - scaledH : anchorY;
+
+        textItem.NormalizedX = Math.Clamp(newLeft / canvasW, 0.0, 0.96);
+        textItem.NormalizedY = Math.Clamp(newTop / canvasH, 0.0, 0.96);
+
+        _viewModel.PreviewTextScale(textItem);
+        ShowLiveScaleBadge(nextFontSize, mouse);
+        e.Handled = true;
+    }
+
+    private void TextScaleThumb_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        LiveScaleBadge.Visibility = Visibility.Collapsed;
+        if (sender is Thumb { DataContext: TextAnnotationItem textItem })
+        {
+            _viewModel.CommitTextTransform(
+                textItem,
+                _scaleStartNormX,
+                _scaleStartNormY,
+                _scaleStartFontSize,
+                _scaleStartNormBoxWidth,
+                textItem.NormalizedX,
+                textItem.NormalizedY,
+                textItem.FontSizePoints,
+                textItem.NormalizedBoxWidth);
+            e.Handled = true;
+        }
+    }
+
+    private void HighlightResizeThumb_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: HighlightAnnotationItem hl } thumb ||
+            _annotationCanvas is null ||
+            _annotationCanvas.ActualWidth <= 0 ||
+            _annotationCanvas.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        _hlCorner = thumb.Tag?.ToString() ?? "BottomRight";
+        _hlStartNormX = hl.NormalizedX;
+        _hlStartNormY = hl.NormalizedY;
+        _hlStartNormW = hl.NormalizedWidth;
+        _hlStartNormH = hl.NormalizedHeight;
+        _hlStartRect = new Rect(
+            hl.NormalizedX * _annotationCanvas.ActualWidth,
+            hl.NormalizedY * _annotationCanvas.ActualHeight,
+            hl.NormalizedWidth * _annotationCanvas.ActualWidth,
+            hl.NormalizedHeight * _annotationCanvas.ActualHeight);
+
+        _viewModel.SelectAnnotation(hl);
+        e.Handled = true;
+    }
+
+    private void HighlightResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: HighlightAnnotationItem hl } ||
+            _annotationCanvas is null ||
+            _annotationCanvas.ActualWidth <= 0 ||
+            _annotationCanvas.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        double canvasW = _annotationCanvas.ActualWidth;
+        double canvasH = _annotationCanvas.ActualHeight;
+        Point mouse = ClampPointToCanvas(Mouse.GetPosition(_annotationCanvas), _annotationCanvas);
+
+        bool movesLeft = _hlCorner is "TopLeft" or "BottomLeft";
+        bool movesTop = _hlCorner is "TopLeft" or "TopRight";
+
+        double anchorX = movesLeft ? _hlStartRect.Right : _hlStartRect.Left;
+        double anchorY = movesTop ? _hlStartRect.Bottom : _hlStartRect.Top;
+
+        double left = movesLeft ? Math.Min(mouse.X, anchorX - 8) : anchorX;
+        double right = movesLeft ? anchorX : Math.Max(mouse.X, anchorX + 8);
+        double top = movesTop ? Math.Min(mouse.Y, anchorY - 8) : anchorY;
+        double bottom = movesTop ? anchorY : Math.Max(mouse.Y, anchorY + 8);
+
+        hl.NormalizedX = Math.Clamp(left / canvasW, 0.0, 0.99);
+        hl.NormalizedY = Math.Clamp(top / canvasH, 0.0, 0.99);
+        hl.NormalizedWidth = Math.Clamp((right - left) / canvasW, 0.005, 1.0 - hl.NormalizedX);
+        hl.NormalizedHeight = Math.Clamp((bottom - top) / canvasH, 0.005, 1.0 - hl.NormalizedY);
+        e.Handled = true;
+    }
+
+    private void HighlightResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (sender is Thumb { DataContext: HighlightAnnotationItem hl })
+        {
+            _viewModel.CommitHighlightTransform(
+                hl,
+                _hlStartNormX,
+                _hlStartNormY,
+                _hlStartNormW,
+                _hlStartNormH,
+                hl.NormalizedX,
+                hl.NormalizedY,
+                hl.NormalizedWidth,
+                hl.NormalizedHeight);
+            e.Handled = true;
+        }
+    }
+
+    private void ShowLiveScaleBadge(double fontSizePoints, Point cursorPx)
+    {
+        if (_annotationCanvas is null)
+        {
+            return;
+        }
+
+        LiveScaleBadgeText.Text = $"{Math.Round(fontSizePoints)} pt";
+        double left = Math.Clamp(cursorPx.X + 14, 4, Math.Max(4, _annotationCanvas.ActualWidth - 64));
+        double top = Math.Clamp(cursorPx.Y - 30, 4, Math.Max(4, _annotationCanvas.ActualHeight - 28));
+        Canvas.SetLeft(LiveScaleBadge, left);
+        Canvas.SetTop(LiveScaleBadge, top);
+        LiveScaleBadge.Visibility = Visibility.Visible;
     }
 
     private static Point ClampPointToCanvas(Point p, Canvas canvas)

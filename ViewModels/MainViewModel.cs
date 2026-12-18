@@ -173,7 +173,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private Color _activeHighlightColor = Color.FromRgb(250, 204, 21);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveFontSizeDisplay))]
     private double _activeFontSize = 14;
+
+    public string ActiveFontSizeDisplay => $"{Math.Round(ActiveFontSize)} pt";
 
     [ObservableProperty]
     private string _activeFontFamily = "Arial";
@@ -1468,23 +1471,91 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _undoRedoService.PushExecuted(action);
     }
 
-    public void CommitTextBoxResize(TextAnnotationItem item, double? oldWidth, double? newWidth)
+    public void PreviewTextScale(TextAnnotationItem item)
     {
-        if (oldWidth == newWidth)
+        SyncInspectorFromTextItem(item);
+    }
+
+    public void CommitTextTransform(
+        TextAnnotationItem item,
+        double oldX,
+        double oldY,
+        double oldFontSize,
+        double? oldBoxWidth,
+        double newX,
+        double newY,
+        double newFontSize,
+        double? newBoxWidth)
+    {
+        if (Math.Abs(oldX - newX) < 0.0005 &&
+            Math.Abs(oldY - newY) < 0.0005 &&
+            Math.Abs(oldFontSize - newFontSize) < 0.1 &&
+            oldBoxWidth == newBoxWidth)
+        {
+            return;
+        }
+
+        string label = Math.Abs(oldFontSize - newFontSize) >= 0.1 ? "Scale Text" : "Resize Text Box";
+        var action = new DelegateUndoableAction(
+            label,
+            async () =>
+            {
+                item.NormalizedX = newX;
+                item.NormalizedY = newY;
+                item.FontSizePoints = newFontSize;
+                item.NormalizedBoxWidth = newBoxWidth;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+                SyncInspectorFromTextItem(item);
+            },
+            async () =>
+            {
+                item.NormalizedX = oldX;
+                item.NormalizedY = oldY;
+                item.FontSizePoints = oldFontSize;
+                item.NormalizedBoxWidth = oldBoxWidth;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+                SyncInspectorFromTextItem(item);
+            });
+
+        _undoRedoService.PushExecuted(action);
+        StatusMessage = $"{label} ({Math.Round(newFontSize)} pt). Ctrl+Z to undo.";
+    }
+
+    public void CommitHighlightTransform(
+        HighlightAnnotationItem item,
+        double oldX,
+        double oldY,
+        double oldWidth,
+        double oldHeight,
+        double newX,
+        double newY,
+        double newWidth,
+        double newHeight)
+    {
+        if (Math.Abs(oldX - newX) < 0.0005 &&
+            Math.Abs(oldY - newY) < 0.0005 &&
+            Math.Abs(oldWidth - newWidth) < 0.0005 &&
+            Math.Abs(oldHeight - newHeight) < 0.0005)
         {
             return;
         }
 
         var action = new DelegateUndoableAction(
-            "Resize Text Box",
+            "Resize Highlight",
             async () =>
             {
-                item.NormalizedBoxWidth = newWidth;
+                item.NormalizedX = newX;
+                item.NormalizedY = newY;
+                item.NormalizedWidth = newWidth;
+                item.NormalizedHeight = newHeight;
                 await EnsureOnAnnotationPageAsync(item.PageIndex);
             },
             async () =>
             {
-                item.NormalizedBoxWidth = oldWidth;
+                item.NormalizedX = oldX;
+                item.NormalizedY = oldY;
+                item.NormalizedWidth = oldWidth;
+                item.NormalizedHeight = oldHeight;
                 await EnsureOnAnnotationPageAsync(item.PageIndex);
             });
 
