@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -32,6 +33,7 @@ public partial class MainWindow : Window
 
     private TextAnnotationItem? _activeEditingItem;
     private string _editingInitialText = string.Empty;
+    private double? _resizeInitialNormWidth;
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -213,7 +215,7 @@ public partial class MainWindow : Window
         _annotationCanvas = sender as Canvas;
     }
 
-    private async void AnnotationCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void AnnotationCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is not Canvas canvas || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0)
         {
@@ -225,9 +227,9 @@ public partial class MainWindow : Window
 
         if (_viewModel.ActiveTool == EditorTool.AddText)
         {
-            double nx = Math.Clamp(pos.X / canvas.ActualWidth, 0.0, 0.95);
-            double ny = Math.Clamp(pos.Y / canvas.ActualHeight, 0.0, 0.95);
-            await _viewModel.CreateTextAnnotationAsync(nx, ny);
+            double nx = Math.Clamp(pos.X / canvas.ActualWidth, 0.0, 0.94);
+            double ny = Math.Clamp(pos.Y / canvas.ActualHeight, 0.0, 0.94);
+            _viewModel.CreateTextAnnotation(nx, ny);
             e.Handled = true;
             return;
         }
@@ -448,6 +450,43 @@ public partial class MainWindow : Window
         }
     }
 
+    private void TextResizeThumb_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        if (sender is Thumb { DataContext: TextAnnotationItem textItem })
+        {
+            _resizeInitialNormWidth = textItem.NormalizedBoxWidth;
+            _viewModel.SelectAnnotation(textItem);
+            e.Handled = true;
+        }
+    }
+
+    private void TextResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: TextAnnotationItem textItem } ||
+            _annotationCanvas is null ||
+            _annotationCanvas.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        double mouseX = Mouse.GetPosition(_annotationCanvas).X;
+        double leftPx = textItem.NormalizedX * _annotationCanvas.ActualWidth;
+        double newWidthPx = Math.Max(36.0, mouseX - leftPx);
+        double maxNormWidth = Math.Max(0.06, 1.0 - textItem.NormalizedX);
+        textItem.NormalizedBoxWidth = Math.Clamp(newWidthPx / _annotationCanvas.ActualWidth, 0.06, maxNormWidth);
+        e.Handled = true;
+    }
+
+    private void TextResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (sender is Thumb { DataContext: TextAnnotationItem textItem })
+        {
+            _viewModel.CommitTextBoxResize(textItem, _resizeInitialNormWidth, textItem.NormalizedBoxWidth);
+            _resizeInitialNormWidth = null;
+            e.Handled = true;
+        }
+    }
+
     private static Point ClampPointToCanvas(Point p, Canvas canvas)
     {
         return new Point(
@@ -505,6 +544,22 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 return;
             }
+
+            if (e.Key == Key.D && _viewModel.DuplicateSelectedTextCommand.CanExecute(null))
+            {
+                _viewModel.DuplicateSelectedTextCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (e.Key == Key.F2 && _viewModel.SelectedAnnotation is TextAnnotationItem selectedText && !selectedText.IsEditing)
+        {
+            _editingInitialText = selectedText.Text;
+            _activeEditingItem = selectedText;
+            selectedText.IsEditing = true;
+            e.Handled = true;
+            return;
         }
 
         if (e.Key == Key.Delete && _viewModel.DeleteSelectedAnnotationCommand.CanExecute(null))

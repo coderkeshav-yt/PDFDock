@@ -27,8 +27,14 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis" />
         <converters:NormalizedToPixelConverter x:Key="NormalizedToPixelConverter" />
+        <converters:NullableNormalizedWidthConverter x:Key="NullableNormalizedWidthConverter" />
         <converters:PointsToScreenFontSizeConverter x:Key="PointsToScreenFontSizeConverter" />
+        <converters:ZoomedTextBoxPaddingConverter x:Key="ZoomedTextBoxPaddingConverter" />
         <converters:ColorToBrushConverter x:Key="ColorToBrushConverter" />
+        <converters:BoolToFontWeightConverter x:Key="BoolToFontWeightConverter" />
+        <converters:BoolToFontStyleConverter x:Key="BoolToFontStyleConverter" />
+        <converters:BoolToUnderlineConverter x:Key="BoolToUnderlineConverter" />
+        <converters:NullableWidthToWrapConverter x:Key="NullableWidthToWrapConverter" />
     </Window.Resources>
 
     <Window.InputBindings>
@@ -323,91 +329,54 @@
 
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
 
-                    <!-- Text Color & Font Size -->
-                    <TextBlock Text="Text:"
-                               FontSize="11.5"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,6,0" />
+                    <!-- Contextual Highlight Colors (only when Highlight is active or selected) -->
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding IsHighlightInspectorVisible, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Highlight:"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0" />
 
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetTextColorCommand}"
-                            CommandParameter="#111827"
-                            Padding="4"
-                            ToolTip="Black text">
-                        <Ellipse Width="14" Height="14" Fill="#111827" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
-                    </Button>
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetTextColorCommand}"
-                            CommandParameter="#DC2626"
-                            Padding="4"
-                            ToolTip="Red text">
-                        <Ellipse Width="14" Height="14" Fill="#DC2626" />
-                    </Button>
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetTextColorCommand}"
-                            CommandParameter="#2563EB"
-                            Padding="4"
-                            ToolTip="Blue text">
-                        <Ellipse Width="14" Height="14" Fill="#2563EB" />
-                    </Button>
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding SetHighlightColorCommand}"
+                                CommandParameter="#FACC15"
+                                Focusable="False"
+                                Padding="4"
+                                ToolTip="Yellow highlight">
+                            <Ellipse Width="14" Height="14" Fill="#FACC15" />
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding SetHighlightColorCommand}"
+                                CommandParameter="#4ADE80"
+                                Focusable="False"
+                                Padding="4"
+                                ToolTip="Green highlight">
+                            <Ellipse Width="14" Height="14" Fill="#4ADE80" />
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding SetHighlightColorCommand}"
+                                CommandParameter="#38BDF8"
+                                Focusable="False"
+                                Padding="4"
+                                ToolTip="Blue highlight">
+                            <Ellipse Width="14" Height="14" Fill="#38BDF8" />
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding SetHighlightColorCommand}"
+                                CommandParameter="#F472B6"
+                                Focusable="False"
+                                Padding="4"
+                                ToolTip="Pink highlight">
+                            <Ellipse Width="14" Height="14" Fill="#F472B6" />
+                        </Button>
 
-                    <ComboBox ItemsSource="{Binding AvailableFontSizes}"
-                              SelectedItem="{Binding ActiveFontSize, Mode=TwoWay}"
-                              Width="62"
-                              Margin="6,0,0,0"
-                              FontSize="12"
-                              VerticalContentAlignment="Center"
-                              ToolTip="Text font size (points)">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding StringFormat={}{0:0} pt}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-
-                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-
-                    <!-- Highlight Color -->
-                    <TextBlock Text="Highlight:"
-                               FontSize="11.5"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,6,0" />
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetHighlightColorCommand}"
-                            CommandParameter="#FACC15"
-                            Padding="4"
-                            ToolTip="Yellow highlight">
-                        <Ellipse Width="14" Height="14" Fill="#FACC15" />
-                    </Button>
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetHighlightColorCommand}"
-                            CommandParameter="#4ADE80"
-                            Padding="4"
-                            ToolTip="Green highlight">
-                        <Ellipse Width="14" Height="14" Fill="#4ADE80" />
-                    </Button>
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetHighlightColorCommand}"
-                            CommandParameter="#38BDF8"
-                            Padding="4"
-                            ToolTip="Blue highlight">
-                        <Ellipse Width="14" Height="14" Fill="#38BDF8" />
-                    </Button>
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SetHighlightColorCommand}"
-                            CommandParameter="#F472B6"
-                            Padding="4"
-                            ToolTip="Pink highlight">
-                        <Ellipse Width="14" Height="14" Fill="#F472B6" />
-                    </Button>
-
-                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                        <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    </StackPanel>
 
                     <Button Style="{StaticResource DangerToolbarButtonStyle}"
                             Command="{Binding DeleteSelectedAnnotationCommand}"
+                            Focusable="False"
                             Padding="9,5"
                             ToolTip="Delete selected annotation (Delete)">
                         <TextBlock Text="Delete Selected" />
@@ -913,208 +882,439 @@
                               Background="Transparent"
                               Cursor="SizeWE" />
 
-                <!-- PDF Viewport -->
-                <ScrollViewer x:Name="PdfScrollViewer"
-                              Grid.Column="2"
-                              Background="{DynamicResource CanvasBrush}"
-                              HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Auto"
-                              CanContentScroll="False"
-                              PanningMode="Both"
-                              PreviewMouseWheel="PdfScrollViewer_PreviewMouseWheel"
-                              SizeChanged="PdfScrollViewer_SizeChanged">
-                    <Grid HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          Margin="24">
-                        <Border Background="#FFFFFF"
-                                Width="{Binding DisplayedPageWidth}"
-                                Height="{Binding DisplayedPageHeight}"
-                                CornerRadius="2">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.22" Color="#000000" />
-                            </Border.Effect>
-                            <Grid>
-                                <Image Source="{Binding CurrentPageImage}"
-                                       Stretch="Fill"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <!-- PDF Viewport + Contextual Floating Text Inspector -->
+                <Grid Grid.Column="2">
+                    <ScrollViewer x:Name="PdfScrollViewer"
+                                  Background="{DynamicResource CanvasBrush}"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto"
+                                  CanContentScroll="False"
+                                  PanningMode="Both"
+                                  PreviewMouseWheel="PdfScrollViewer_PreviewMouseWheel"
+                                  SizeChanged="PdfScrollViewer_SizeChanged">
+                        <Grid HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Margin="24,62,24,24">
+                            <Border Background="#FFFFFF"
+                                    Width="{Binding DisplayedPageWidth}"
+                                    Height="{Binding DisplayedPageHeight}"
+                                    CornerRadius="2">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.22" Color="#000000" />
+                                </Border.Effect>
+                                <Grid>
+                                    <Image Source="{Binding CurrentPageImage}"
+                                           Stretch="Fill"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
 
-                                <!-- Interactive Normalized Annotation Canvas -->
-                                <ItemsControl x:Name="AnnotationItemsControl"
-                                              ItemsSource="{Binding ActivePageAnnotations}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <Canvas x:Name="AnnotationCanvas"
-                                                    Background="Transparent"
-                                                    ClipToBounds="True"
-                                                    Loaded="AnnotationCanvas_Loaded"
-                                                    MouseLeftButtonDown="AnnotationCanvas_MouseLeftButtonDown"
-                                                    MouseMove="AnnotationCanvas_MouseMove"
-                                                    MouseLeftButtonUp="AnnotationCanvas_MouseLeftButtonUp">
-                                                <Canvas.Style>
-                                                    <Style TargetType="Canvas">
-                                                        <Setter Property="Cursor" Value="Arrow" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsAddTextTool}" Value="True">
-                                                                <Setter Property="Cursor" Value="IBeam" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsHighlightTool}" Value="True">
-                                                                <Setter Property="Cursor" Value="Cross" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Canvas.Style>
-                                            </Canvas>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
+                                    <!-- Interactive Normalized Annotation Canvas -->
+                                    <ItemsControl x:Name="AnnotationItemsControl"
+                                                  ItemsSource="{Binding ActivePageAnnotations}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas x:Name="AnnotationCanvas"
+                                                        Background="Transparent"
+                                                        ClipToBounds="True"
+                                                        Loaded="AnnotationCanvas_Loaded"
+                                                        MouseLeftButtonDown="AnnotationCanvas_MouseLeftButtonDown"
+                                                        MouseMove="AnnotationCanvas_MouseMove"
+                                                        MouseLeftButtonUp="AnnotationCanvas_MouseLeftButtonUp">
+                                                    <Canvas.Style>
+                                                        <Style TargetType="Canvas">
+                                                            <Setter Property="Cursor" Value="Arrow" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsAddTextTool}" Value="True">
+                                                                    <Setter Property="Cursor" Value="IBeam" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsHighlightTool}" Value="True">
+                                                                    <Setter Property="Cursor" Value="Cross" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Canvas.Style>
+                                                </Canvas>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
 
-                                    <ItemsControl.ItemContainerStyle>
-                                        <Style TargetType="ContentPresenter">
-                                            <Setter Property="Canvas.Left">
-                                                <Setter.Value>
-                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
-                                                        <Binding Path="NormalizedX" />
-                                                        <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                    </MultiBinding>
-                                                </Setter.Value>
-                                            </Setter>
-                                            <Setter Property="Canvas.Top">
-                                                <Setter.Value>
-                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
-                                                        <Binding Path="NormalizedY" />
-                                                        <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                    </MultiBinding>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
-                                    </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left">
+                                                    <Setter.Value>
+                                                        <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                            <Binding Path="NormalizedX" />
+                                                            <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                        </MultiBinding>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Setter Property="Canvas.Top">
+                                                    <Setter.Value>
+                                                        <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                            <Binding Path="NormalizedY" />
+                                                            <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                        </MultiBinding>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
 
-                                    <ItemsControl.Resources>
-                                        <!-- Highlight Overlay Template -->
-                                        <DataTemplate DataType="{x:Type models:HighlightAnnotationItem}">
-                                            <Border Cursor="SizeAll"
-                                                    MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
-                                                    MouseMove="AnnotationItem_MouseMove"
-                                                    MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
-                                                <Border.Width>
-                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
-                                                        <Binding Path="NormalizedWidth" />
-                                                        <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                    </MultiBinding>
-                                                </Border.Width>
-                                                <Border.Height>
-                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
-                                                        <Binding Path="NormalizedHeight" />
-                                                        <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                    </MultiBinding>
-                                                </Border.Height>
-                                                <Border.Background>
-                                                    <Binding Path="Color"
-                                                             Converter="{StaticResource ColorToBrushConverter}"
-                                                             ConverterParameter="0.38" />
-                                                </Border.Background>
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="BorderThickness" Value="0" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="BorderThickness" Value="1.5" />
-                                                                <Setter Property="BorderBrush" Value="#2563EB" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                            </Border>
-                                        </DataTemplate>
+                                        <ItemsControl.Resources>
+                                            <!-- Highlight Overlay Template -->
+                                            <DataTemplate DataType="{x:Type models:HighlightAnnotationItem}">
+                                                <Border Cursor="SizeAll"
+                                                        MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
+                                                        MouseMove="AnnotationItem_MouseMove"
+                                                        MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
+                                                    <Border.Width>
+                                                        <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                            <Binding Path="NormalizedWidth" />
+                                                            <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                        </MultiBinding>
+                                                    </Border.Width>
+                                                    <Border.Height>
+                                                        <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                            <Binding Path="NormalizedHeight" />
+                                                            <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                        </MultiBinding>
+                                                    </Border.Height>
+                                                    <Border.Background>
+                                                        <Binding Path="Color"
+                                                                 Converter="{StaticResource ColorToBrushConverter}"
+                                                                 ConverterParameter="0.38" />
+                                                    </Border.Background>
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="BorderThickness" Value="0" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="BorderThickness" Value="1.5" />
+                                                                    <Setter Property="BorderBrush" Value="#2563EB" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                            </DataTemplate>
 
-                                        <!-- Text Overlay Template -->
-                                        <DataTemplate DataType="{x:Type models:TextAnnotationItem}">
-                                            <Border Margin="-5,-3"
-                                                    Padding="4,2"
-                                                    CornerRadius="4"
-                                                    MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
-                                                    MouseMove="AnnotationItem_MouseMove"
-                                                    MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Cursor" Value="SizeAll" />
-                                                        <Setter Property="BorderThickness" Value="1" />
-                                                        <Setter Property="BorderBrush" Value="Transparent" />
-                                                        <Setter Property="Background" Value="Transparent" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="BorderBrush" Value="#2563EB" />
-                                                                <Setter Property="Background" Value="#142563EB" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-
+                                            <!-- Pro Text Overlay Template -->
+                                            <DataTemplate DataType="{x:Type models:TextAnnotationItem}">
                                                 <Grid>
-                                                    <TextBlock FontFamily="Arial"
-                                                               TextWrapping="NoWrap"
-                                                               Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}}"
-                                                               Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}">
-                                                        <TextBlock.FontSize>
-                                                            <MultiBinding Converter="{StaticResource PointsToScreenFontSizeConverter}">
-                                                                <Binding Path="FontSizePoints" />
+                                                    <!-- Content Box (exact PDF position & padding) -->
+                                                    <Border Background="{Binding BackgroundColor, Converter={StaticResource ColorToBrushConverter}}"
+                                                            Opacity="{Binding Opacity}"
+                                                            MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
+                                                            MouseMove="AnnotationItem_MouseMove"
+                                                            MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
+                                                        <Border.Width>
+                                                            <MultiBinding Converter="{StaticResource NullableNormalizedWidthConverter}">
+                                                                <Binding Path="NormalizedBoxWidth" />
+                                                                <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                            </MultiBinding>
+                                                        </Border.Width>
+                                                        <Border.Padding>
+                                                            <MultiBinding Converter="{StaticResource ZoomedTextBoxPaddingConverter}">
+                                                                <Binding Path="BackgroundColor" />
                                                                 <Binding Path="DataContext.ZoomFactor" RelativeSource="{RelativeSource AncestorType=Window}" />
                                                             </MultiBinding>
-                                                        </TextBlock.FontSize>
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Text" Value="{Binding Text}" />
+                                                        </Border.Padding>
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Cursor" Value="SizeAll" />
                                                                 <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding Text}" Value="">
-                                                                        <Setter Property="Text" Value="[Double-click to edit]" />
-                                                                        <Setter Property="Opacity" Value="0.55" />
+                                                                    <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                                        <Setter Property="Cursor" Value="IBeam" />
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
+                                                        </Border.Style>
 
-                                                    <TextBox FontFamily="Arial"
-                                                             AcceptsReturn="True"
-                                                             MinWidth="96"
-                                                             Padding="2,0"
-                                                             Background="#F2FFFFFF"
-                                                             BorderBrush="#2563EB"
-                                                             BorderThickness="1"
-                                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
-                                                             Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}}"
-                                                             Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
-                                                             IsVisibleChanged="AnnotationTextBox_IsVisibleChanged"
-                                                             Loaded="AnnotationTextBox_Loaded"
-                                                             LostKeyboardFocus="AnnotationTextBox_LostKeyboardFocus">
-                                                        <TextBox.FontSize>
-                                                            <MultiBinding Converter="{StaticResource PointsToScreenFontSizeConverter}">
-                                                                <Binding Path="FontSizePoints" />
-                                                                <Binding Path="DataContext.ZoomFactor" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                            </MultiBinding>
-                                                        </TextBox.FontSize>
-                                                    </TextBox>
+                                                        <Grid>
+                                                            <TextBlock FontFamily="{Binding FontFamilyName}"
+                                                                       FontWeight="{Binding IsBold, Converter={StaticResource BoolToFontWeightConverter}}"
+                                                                       FontStyle="{Binding IsItalic, Converter={StaticResource BoolToFontStyleConverter}}"
+                                                                       TextDecorations="{Binding IsUnderline, Converter={StaticResource BoolToUnderlineConverter}}"
+                                                                       TextAlignment="{Binding TextAlignment}"
+                                                                       TextWrapping="{Binding NormalizedBoxWidth, Converter={StaticResource NullableWidthToWrapConverter}}"
+                                                                       Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}}"
+                                                                       Text="{Binding Text}"
+                                                                       Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}">
+                                                                <TextBlock.FontSize>
+                                                                    <MultiBinding Converter="{StaticResource PointsToScreenFontSizeConverter}">
+                                                                        <Binding Path="FontSizePoints" />
+                                                                        <Binding Path="DataContext.ZoomFactor" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                                    </MultiBinding>
+                                                                </TextBlock.FontSize>
+                                                            </TextBlock>
+
+                                                            <TextBox FontFamily="{Binding FontFamilyName}"
+                                                                     FontWeight="{Binding IsBold, Converter={StaticResource BoolToFontWeightConverter}}"
+                                                                     FontStyle="{Binding IsItalic, Converter={StaticResource BoolToFontStyleConverter}}"
+                                                                     TextDecorations="{Binding IsUnderline, Converter={StaticResource BoolToUnderlineConverter}}"
+                                                                     TextAlignment="{Binding TextAlignment}"
+                                                                     TextWrapping="{Binding NormalizedBoxWidth, Converter={StaticResource NullableWidthToWrapConverter}}"
+                                                                     AcceptsReturn="True"
+                                                                     MinWidth="84"
+                                                                     Padding="0"
+                                                                     BorderThickness="0"
+                                                                     Background="#D8FFFFFF"
+                                                                     CaretBrush="#2563EB"
+                                                                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                                     Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}}"
+                                                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
+                                                                     IsVisibleChanged="AnnotationTextBox_IsVisibleChanged"
+                                                                     Loaded="AnnotationTextBox_Loaded"
+                                                                     LostKeyboardFocus="AnnotationTextBox_LostKeyboardFocus">
+                                                                <TextBox.FontSize>
+                                                                    <MultiBinding Converter="{StaticResource PointsToScreenFontSizeConverter}">
+                                                                        <Binding Path="FontSizePoints" />
+                                                                        <Binding Path="DataContext.ZoomFactor" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                                    </MultiBinding>
+                                                                </TextBox.FontSize>
+                                                            </TextBox>
+                                                        </Grid>
+                                                    </Border>
+
+                                                    <!-- Clean Selection Chrome + Right-Edge Width Resize Handle -->
+                                                    <Border Margin="-4,-3"
+                                                            BorderBrush="#2563EB"
+                                                            BorderThickness="1.25"
+                                                            CornerRadius="3"
+                                                            IsHitTestVisible="False"
+                                                            Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
+
+                                                    <Thumb HorizontalAlignment="Right"
+                                                           VerticalAlignment="Stretch"
+                                                           Width="9"
+                                                           Margin="0,-3,-8,-3"
+                                                           Cursor="SizeWE"
+                                                           ToolTip="Drag to resize text box width &amp; wrap text"
+                                                           DragStarted="TextResizeThumb_DragStarted"
+                                                           DragDelta="TextResizeThumb_DragDelta"
+                                                           DragCompleted="TextResizeThumb_DragCompleted">
+                                                        <Thumb.Style>
+                                                            <Style TargetType="Thumb">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Setter Property="Template">
+                                                                    <Setter.Value>
+                                                                        <ControlTemplate TargetType="Thumb">
+                                                                            <Grid Background="Transparent">
+                                                                                <Border Width="6" Height="16"
+                                                                                        CornerRadius="3"
+                                                                                        Background="#FFFFFF"
+                                                                                        BorderBrush="#2563EB"
+                                                                                        BorderThickness="1.5"
+                                                                                        HorizontalAlignment="Center"
+                                                                                        VerticalAlignment="Center" />
+                                                                            </Grid>
+                                                                        </ControlTemplate>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Thumb.Style>
+                                                    </Thumb>
                                                 </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.Resources>
-                                </ItemsControl>
+                                            </DataTemplate>
+                                        </ItemsControl.Resources>
+                                    </ItemsControl>
 
-                                <!-- Live Highlight Drag Preview -->
-                                <Canvas x:Name="HighlightPreviewCanvas"
-                                        IsHitTestVisible="False"
-                                        ClipToBounds="True">
-                                    <Rectangle x:Name="HighlightPreviewRect"
-                                               Visibility="Collapsed"
-                                               Stroke="#D97706"
-                                               StrokeThickness="1.5"
-                                               StrokeDashArray="4 2"
-                                               RadiusX="2"
-                                               RadiusY="2" />
-                                </Canvas>
-                            </Grid>
-                        </Border>
-                    </Grid>
-                </ScrollViewer>
+                                    <!-- Live Highlight Drag Preview -->
+                                    <Canvas x:Name="HighlightPreviewCanvas"
+                                            IsHitTestVisible="False"
+                                            ClipToBounds="True">
+                                        <Rectangle x:Name="HighlightPreviewRect"
+                                                   Visibility="Collapsed"
+                                                   Stroke="#D97706"
+                                                   StrokeThickness="1.5"
+                                                   StrokeDashArray="4 2"
+                                                   RadiusX="2"
+                                                   RadiusY="2" />
+                                    </Canvas>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- Sleek Floating Pro Text Inspector (shown ONLY when Add Text or a Text Box is active) -->
+                    <Border HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="16,10,16,0"
+                            Padding="10,6"
+                            CornerRadius="10"
+                            Background="{DynamicResource CardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            Visibility="{Binding IsTextInspectorVisible, Converter={StaticResource BoolToVis}}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.18" Color="#000000" />
+                        </Border.Effect>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- Font Family -->
+                            <ComboBox ItemsSource="{Binding AvailableFontFamilies}"
+                                      SelectedItem="{Binding ActiveFontFamily, Mode=TwoWay}"
+                                      Width="118"
+                                      FontSize="12"
+                                      VerticalContentAlignment="Center"
+                                      ToolTip="Font family" />
+
+                            <!-- Font Size Stepper -->
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    Command="{Binding StepFontSizeCommand}"
+                                    CommandParameter="-2"
+                                    Focusable="False"
+                                    Padding="6,3"
+                                    Margin="6,0,2,0"
+                                    Content="−"
+                                    ToolTip="Decrease font size" />
+
+                            <ComboBox ItemsSource="{Binding AvailableFontSizes}"
+                                      SelectedItem="{Binding ActiveFontSize, Mode=TwoWay}"
+                                      Width="58"
+                                      FontSize="12"
+                                      VerticalContentAlignment="Center"
+                                      ToolTip="Font size (points)">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat={}{0:0} pt}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    Command="{Binding StepFontSizeCommand}"
+                                    CommandParameter="2"
+                                    Focusable="False"
+                                    Padding="6,3"
+                                    Margin="2,0,0,0"
+                                    Content="+"
+                                    ToolTip="Increase font size" />
+
+                            <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
+
+                            <!-- Bold / Italic / Underline -->
+                            <ToggleButton Style="{StaticResource InspectorToggleButtonStyle}"
+                                          IsChecked="{Binding ActiveIsBold, Mode=OneWay}"
+                                          Command="{Binding ToggleBoldCommand}"
+                                          Focusable="False"
+                                          FontWeight="Bold"
+                                          Content="B"
+                                          ToolTip="Bold" />
+                            <ToggleButton Style="{StaticResource InspectorToggleButtonStyle}"
+                                          IsChecked="{Binding ActiveIsItalic, Mode=OneWay}"
+                                          Command="{Binding ToggleItalicCommand}"
+                                          Focusable="False"
+                                          FontStyle="Italic"
+                                          FontFamily="Georgia"
+                                          Content="I"
+                                          ToolTip="Italic" />
+                            <ToggleButton Style="{StaticResource InspectorToggleButtonStyle}"
+                                          IsChecked="{Binding ActiveIsUnderline, Mode=OneWay}"
+                                          Command="{Binding ToggleUnderlineCommand}"
+                                          Focusable="False"
+                                          ToolTip="Underline">
+                                <TextBlock Text="U" TextDecorations="Underline" />
+                            </ToggleButton>
+
+                            <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
+
+                            <!-- Alignment -->
+                            <ToggleButton Style="{StaticResource InspectorToggleButtonStyle}"
+                                          IsChecked="{Binding IsAlignLeft, Mode=OneWay}"
+                                          Command="{Binding SetTextAlignmentCommand}"
+                                          CommandParameter="Left"
+                                          Focusable="False"
+                                          ToolTip="Align Left">
+                                <Path Data="M3,5 L21,5 L21,7 L3,7 Z M3,11 L15,11 L15,13 L3,13 Z M3,17 L19,17 L19,19 L3,19 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                      Width="13" Height="11" Stretch="Uniform" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource InspectorToggleButtonStyle}"
+                                          IsChecked="{Binding IsAlignCenter, Mode=OneWay}"
+                                          Command="{Binding SetTextAlignmentCommand}"
+                                          CommandParameter="Center"
+                                          Focusable="False"
+                                          ToolTip="Align Center">
+                                <Path Data="M3,5 L21,5 L21,7 L3,7 Z M6,11 L18,11 L18,13 L6,13 Z M4,17 L20,17 L20,19 L4,19 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                      Width="13" Height="11" Stretch="Uniform" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource InspectorToggleButtonStyle}"
+                                          IsChecked="{Binding IsAlignRight, Mode=OneWay}"
+                                          Command="{Binding SetTextAlignmentCommand}"
+                                          CommandParameter="Right"
+                                          Focusable="False"
+                                          ToolTip="Align Right">
+                                <Path Data="M3,5 L21,5 L21,7 L3,7 Z M9,11 L21,11 L21,13 L9,13 Z M5,17 L21,17 L21,19 L5,19 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                      Width="13" Height="11" Stretch="Uniform" />
+                            </ToggleButton>
+
+                            <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
+
+                            <!-- Text Colors -->
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#111827" Focusable="False" Padding="3" ToolTip="Black">
+                                <Ellipse Width="13" Height="13" Fill="#111827" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#475569" Focusable="False" Padding="3" ToolTip="Slate Gray">
+                                <Ellipse Width="13" Height="13" Fill="#475569" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#DC2626" Focusable="False" Padding="3" ToolTip="Red">
+                                <Ellipse Width="13" Height="13" Fill="#DC2626" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#2563EB" Focusable="False" Padding="3" ToolTip="Blue">
+                                <Ellipse Width="13" Height="13" Fill="#2563EB" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#16A34A" Focusable="False" Padding="3" ToolTip="Green">
+                                <Ellipse Width="13" Height="13" Fill="#16A34A" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#7C3AED" Focusable="False" Padding="3" ToolTip="Purple">
+                                <Ellipse Width="13" Height="13" Fill="#7C3AED" />
+                            </Button>
+
+                            <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
+
+                            <!-- Box Background Fill (Transparent / Whiteout / Note) -->
+                            <TextBlock Text="Fill:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="Transparent" Focusable="False" Padding="3" ToolTip="Transparent background">
+                                <Grid Width="14" Height="14">
+                                    <Ellipse Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" />
+                                    <Line X1="3" Y1="11" X2="11" Y2="3" Stroke="#DC2626" StrokeThickness="1.3" />
+                                </Grid>
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="#FFFFFF" Focusable="False" Padding="3" ToolTip="White background (Whiteout + Type)">
+                                <Ellipse Width="13" Height="13" Fill="#FFFFFF" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1.2" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="#FEF9C3" Focusable="False" Padding="3" ToolTip="Yellow sticky fill">
+                                <Ellipse Width="13" Height="13" Fill="#FEF9C3" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="#DBEAFE" Focusable="False" Padding="3" ToolTip="Blue note fill">
+                                <Ellipse Width="13" Height="13" Fill="#DBEAFE" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
+                            </Button>
+
+                            <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
+
+                            <!-- Opacity & Duplicate -->
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    Command="{Binding CycleTextOpacityCommand}"
+                                    Focusable="False"
+                                    Padding="7,3"
+                                    MinWidth="44"
+                                    Content="{Binding TextOpacityPercentageText}"
+                                    ToolTip="Cycle text opacity (100% / 85% / 65% / 40%)" />
+
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    Command="{Binding DuplicateSelectedTextCommand}"
+                                    Focusable="False"
+                                    Padding="7,3"
+                                    Margin="3,0,0,0"
+                                    Content="Duplicate"
+                                    ToolTip="Duplicate selected text box (Ctrl+D)" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Grid>
 
             <!-- Drag & Drop Visual Cue -->

@@ -460,25 +460,7 @@ public sealed class PdfEditService : IPdfEditService
                     continue;
                 }
 
-                double x = textItem.NormalizedX * visualWidth;
-                double y = textItem.NormalizedY * visualHeight;
-                double fontSize = Math.Clamp(textItem.FontSizePoints, 6, 96);
-
-                var font = new XFont("Arial", fontSize, XFontStyleEx.Regular);
-                var brush = new XSolidBrush(XColor.FromArgb(255, textItem.Color.R, textItem.Color.G, textItem.Color.B));
-
-                string[] lines = textItem.Text.Replace("\r\n", "\n").Split('\n');
-                double lineHeight = fontSize * 1.25;
-
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    gfx.DrawString(
-                        lines[i],
-                        font,
-                        brush,
-                        new XPoint(x, y + i * lineHeight),
-                        XStringFormats.TopLeft);
-                }
+                DrawTextAnnotation(gfx, textItem, visualWidth, visualHeight);
             }
         }
 
@@ -489,6 +471,177 @@ public sealed class PdfEditService : IPdfEditService
             FileShare.None);
         document.Save(outputStream, closeStream: false);
         outputStream.Flush(flushToDisk: true);
+    }
+
+    private static void DrawTextAnnotation(
+        XGraphics gfx,
+        TextAnnotationItem textItem,
+        double visualWidth,
+        double visualHeight)
+    {
+        double x = textItem.NormalizedX * visualWidth;
+        double y = textItem.NormalizedY * visualHeight;
+        double fontSize = Math.Clamp(textItem.FontSizePoints, 6, 96);
+
+        XFontStyleEx style = (textItem.IsBold, textItem.IsItalic) switch
+        {
+            (true, true) => XFontStyleEx.BoldItalic,
+            (true, false) => XFontStyleEx.Bold,
+            (false, true) => XFontStyleEx.Italic,
+            _ => XFontStyleEx.Regular
+        };
+        if (textItem.IsUnderline)
+        {
+            style |= XFontStyleEx.Underline;
+        }
+
+        string family = textItem.FontFamilyName switch
+        {
+            "Times New Roman" or "Courier New" or "Verdana" => textItem.FontFamilyName,
+            _ => "Arial"
+        };
+
+        var font = new XFont(family, fontSize, style);
+        double lineHeight = fontSize * 1.25;
+        bool hasBackground = textItem.BackgroundColor.A > 0;
+        double padding = hasBackground ? 4.0 : 0.0;
+
+        double? fixedBoxWidth = textItem.NormalizedBoxWidth is { } normW && normW > 0
+            ? Math.Max(20.0, normW * visualWidth)
+            : null;
+
+        double? maxTextWidth = fixedBoxWidth is { } bw
+            ? Math.Max(12.0, bw - padding * 2)
+            : null;
+
+        List<string> lines = WrapParagraphs(gfx, textItem.Text, font, maxTextWidth);
+        double maxMeasuredLineWidth = 0;
+        foreach (string line in lines)
+        {
+            if (line.Length > 0)
+            {
+                double measured = gfx.MeasureString(line, font).Width;
+                if (measured > maxMeasuredLineWidth)
+                {
+                    maxMeasuredLineWidth = measured;
+                }
+            }
+        }
+
+        double contentWidth = maxTextWidth ?? maxMeasuredLineWidth;
+        double totalTextHeight = Math.Max(lineHeight, lines.Count * lineHeight);
+
+        if (hasBackground)
+        {
+            byte bgAlpha = (byte)Math.Clamp(
+                Math.Round((textItem.BackgroundColor.A / 255.0) * textItem.Opacity * 255.0),
+                0,
+                255);
+            var bgColor = XColor.FromArgb(
+                bgAlpha,
+                textItem.BackgroundColor.R,
+                textItem.BackgroundColor.G,
+                textItem.BackgroundColor.B);
+            double boxWidth = fixedBoxWidth ?? (maxMeasuredLineWidth + padding * 2);
+            double boxHeight = totalTextHeight + padding * 2;
+            gfx.DrawRectangle(new XSolidBrush(bgColor), x, y, boxWidth, boxHeight);
+        }
+
+        byte textAlpha = (byte)Math.Clamp(Math.Round(textItem.Opacity * 255.0), 0, 255);
+        var textBrush = new XSolidBrush(XColor.FromArgb(
+            textAlpha,
+            textItem.Color.R,
+            textItem.Color.G,
+            textItem.Color.B));
+
+        XStringFormat format = textItem.TextAlignment switch
+        {
+            System.Windows.TextAlignment.Center => XStringFormats.TopCenter,
+            System.Windows.TextAlignment.Right => XStringFormats.TopRight,
+            _ => XStringFormats.TopLeft
+        };
+
+        double contentLeft = x + padding;
+        double anchorX = textItem.TextAlignment switch
+        {
+            System.Windows.TextAlignment.Center => contentLeft + contentWidth / 2.0,
+            System.Windows.TextAlignment.Right => contentLeft + contentWidth,
+            _ => contentLeft
+        };
+
+        for (int i = 0; i < lines.Count; i++)
+        {
+            gfx.DrawString(
+                lines[i],
+                font,
+                textBrush,
+                new XPoint(anchorX, y + padding + i * lineHeight),
+                format);
+        }
+    }
+
+    private static List<string> WrapParagraphs(
+        XGraphics gfx,
+        string text,
+        XFont font,
+        double? maxWidth)
+    {
+        var result = new List<string>();
+        string[] rawParagraphs = text.Replace("\r\n", "\n").Split('\n');
+
+        foreach (string paragraph in rawParagraphs)
+        {
+            if (maxWidth is null || string.IsNullOrEmpty(paragraph))
+            {
+                result.Add(paragraph);
+                continue;
+            }
+
+            string[] words = paragraph.Split(' ');
+            var currentLine = string.Empty;
+
+            foreach (string word in words)
+            {
+                string candidate = currentLine.Length == 0 ? word : $"{currentLine} {word}";
+                if (gfx.MeasureString(candidate, font).Width <= maxWidth.Value)
+                {
+                    currentLine = candidate;
+                    continue;
+                }
+
+                if (currentLine.Length > 0)
+                {
+                    result.Add(currentLine);
+                    currentLine = string.Empty;
+                }
+
+                // Break oversized single token if wider than the box itself.
+                if (gfx.MeasureString(word, font).Width <= maxWidth.Value)
+                {
+                    currentLine = word;
+                }
+                else
+                {
+                    foreach (char ch in word)
+                    {
+                        string next = currentLine + ch;
+                        if (currentLine.Length > 0 && gfx.MeasureString(next, font).Width > maxWidth.Value)
+                        {
+                            result.Add(currentLine);
+                            currentLine = ch.ToString();
+                        }
+                        else
+                        {
+                            currentLine = next;
+                        }
+                    }
+                }
+            }
+
+            result.Add(currentLine);
+        }
+
+        return result;
     }
 
     private static void CopyDocumentMetadata(PdfDocument source, PdfDocument target)

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,13 +33,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly IUndoRedoService _undoRedoService;
 
     private readonly List<PdfAnnotationItem> _allAnnotations = [];
+    private readonly HashSet<Guid> _uncommittedDraftIds = [];
     private PdfDocumentState? _document;
     private CancellationTokenSource? _pageRenderCts;
     private CancellationTokenSource? _thumbnailBatchCts;
     private double _viewportWidth = 800;
     private double _displayDpiScale = 1.0;
     private bool _suppressThumbnailSelectionNavigation;
-    private bool _suppressFontSizeUndo;
+    private bool _suppressInspectorSync;
     private int _cleanUndoCount;
     private bool _disposed;
 
@@ -63,7 +65,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<RecentFileItem> RecentFiles { get; } = [];
     public ObservableCollection<PdfAnnotationItem> ActivePageAnnotations { get; } = [];
 
-    public IReadOnlyList<double> AvailableFontSizes { get; } = [10, 12, 14, 18, 24, 32];
+    public IReadOnlyList<string> AvailableFontFamilies { get; } =
+        ["Arial", "Times New Roman", "Courier New", "Verdana"];
+
+    public IReadOnlyList<double> AvailableFontSizes { get; } =
+        [8, 10, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
 
     public bool HasRecentFiles => RecentFiles.Count > 0;
 
@@ -85,8 +91,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(MergePdfCommand))]
     [NotifyCanExecuteChangedFor(nameof(SetToolCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedAnnotationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateSelectedTextCommand))]
     [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
     [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
+    [NotifyPropertyChangedFor(nameof(IsTextInspectorVisible))]
+    [NotifyPropertyChangedFor(nameof(IsHighlightInspectorVisible))]
     private bool _hasDocument;
 
     [ObservableProperty]
@@ -103,6 +112,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(DeleteCurrentPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(MergePdfCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedAnnotationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateSelectedTextCommand))]
     [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
     [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     private bool _isBusy;
@@ -152,6 +162,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsSelectTool))]
     [NotifyPropertyChangedFor(nameof(IsAddTextTool))]
     [NotifyPropertyChangedFor(nameof(IsHighlightTool))]
+    [NotifyPropertyChangedFor(nameof(IsTextInspectorVisible))]
+    [NotifyPropertyChangedFor(nameof(IsHighlightInspectorVisible))]
     private EditorTool _activeTool = EditorTool.Select;
 
     [ObservableProperty]
@@ -164,12 +176,49 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private double _activeFontSize = 14;
 
     [ObservableProperty]
+    private string _activeFontFamily = "Arial";
+
+    [ObservableProperty]
+    private bool _activeIsBold;
+
+    [ObservableProperty]
+    private bool _activeIsItalic;
+
+    [ObservableProperty]
+    private bool _activeIsUnderline;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAlignLeft))]
+    [NotifyPropertyChangedFor(nameof(IsAlignCenter))]
+    [NotifyPropertyChangedFor(nameof(IsAlignRight))]
+    private TextAlignment _activeTextAlignment = TextAlignment.Left;
+
+    [ObservableProperty]
+    private Color _activeTextBackgroundColor = Colors.Transparent;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextOpacityPercentageText))]
+    private double _activeTextOpacity = 1.0;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedAnnotationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateSelectedTextCommand))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedTextAnnotation))]
+    [NotifyPropertyChangedFor(nameof(IsTextInspectorVisible))]
+    [NotifyPropertyChangedFor(nameof(IsHighlightInspectorVisible))]
     private PdfAnnotationItem? _selectedAnnotation;
 
     public bool IsSelectTool => ActiveTool == EditorTool.Select;
     public bool IsAddTextTool => ActiveTool == EditorTool.AddText;
     public bool IsHighlightTool => ActiveTool == EditorTool.Highlight;
+    public bool HasSelectedTextAnnotation => SelectedAnnotation is TextAnnotationItem;
+    public bool IsTextInspectorVisible => HasDocument && (ActiveTool == EditorTool.AddText || SelectedAnnotation is TextAnnotationItem);
+    public bool IsHighlightInspectorVisible => HasDocument && (ActiveTool == EditorTool.Highlight || SelectedAnnotation is HighlightAnnotationItem);
+
+    public bool IsAlignLeft => ActiveTextAlignment == TextAlignment.Left;
+    public bool IsAlignCenter => ActiveTextAlignment == TextAlignment.Center;
+    public bool IsAlignRight => ActiveTextAlignment == TextAlignment.Right;
+    public string TextOpacityPercentageText => $"{Math.Round(ActiveTextOpacity * 100)}%";
 
     public bool CanUndo => HasDocument && !IsBusy && _undoRedoService.CanUndo;
     public bool CanRedo => HasDocument && !IsBusy && _undoRedoService.CanRedo;
@@ -224,7 +273,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnActiveFontSizeChanged(double value)
     {
-        if (_suppressFontSizeUndo || SelectedAnnotation is not TextAnnotationItem textItem)
+        if (_suppressInspectorSync || SelectedAnnotation is not TextAnnotationItem textItem)
         {
             return;
         }
@@ -236,22 +285,31 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         double oldSize = textItem.FontSizePoints;
-        var action = new DelegateUndoableAction(
+        _ = ExecuteTextPropertyChangeAsync(
             "Change Font Size",
-            () =>
-            {
-                textItem.FontSizePoints = clamped;
-                SyncFontSizeFromSelection(textItem);
-                return Task.CompletedTask;
-            },
-            () =>
-            {
-                textItem.FontSizePoints = oldSize;
-                SyncFontSizeFromSelection(textItem);
-                return Task.CompletedTask;
-            });
+            textItem,
+            () => textItem.FontSizePoints = clamped,
+            () => textItem.FontSizePoints = oldSize);
+    }
 
-        _ = _undoRedoService.ExecuteAsync(action);
+    partial void OnActiveFontFamilyChanged(string value)
+    {
+        if (_suppressInspectorSync || string.IsNullOrWhiteSpace(value) || SelectedAnnotation is not TextAnnotationItem textItem)
+        {
+            return;
+        }
+
+        if (string.Equals(textItem.FontFamilyName, value, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string oldFamily = textItem.FontFamilyName;
+        _ = ExecuteTextPropertyChangeAsync(
+            "Change Font",
+            textItem,
+            () => textItem.FontFamilyName = value,
+            () => textItem.FontFamilyName = oldFamily);
     }
 
     partial void OnSelectedAnnotationChanged(PdfAnnotationItem? oldValue, PdfAnnotationItem? newValue)
@@ -270,16 +328,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             newValue.IsSelected = true;
             if (newValue is TextAnnotationItem newText)
             {
-                _suppressFontSizeUndo = true;
-                try
-                {
-                    ActiveFontSize = newText.FontSizePoints;
-                    ActiveTextColor = newText.Color;
-                }
-                finally
-                {
-                    _suppressFontSizeUndo = false;
-                }
+                SyncInspectorFromTextItem(newText);
             }
             else if (newValue is HighlightAnnotationItem newHighlight)
             {
@@ -982,11 +1031,170 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         StatusMessage = tool switch
         {
-            EditorTool.AddText => "Click anywhere on the page to place a text box.",
+            EditorTool.AddText => "Click anywhere on the page to place a styled text box.",
             EditorTool.Highlight => "Click and drag on the page to draw a highlight.",
-            _ => "Select annotations to move, double-click text to edit, or press Delete to remove."
+            _ => "Click to select, double-click text to edit, drag right edge to wrap."
         };
     }
+
+    [RelayCommand]
+    private void StepFontSize(object? deltaParam)
+    {
+        if (!int.TryParse(deltaParam?.ToString(), out int delta))
+        {
+            return;
+        }
+
+        ActiveFontSize = Math.Clamp(ActiveFontSize + delta, 8, 72);
+    }
+
+    [RelayCommand]
+    private async Task ToggleBoldAsync()
+    {
+        bool next = !ActiveIsBold;
+        ActiveIsBold = next;
+        if (SelectedAnnotation is TextAnnotationItem textItem && textItem.IsBold != next)
+        {
+            bool prev = textItem.IsBold;
+            await ExecuteTextPropertyChangeAsync(
+                "Toggle Bold",
+                textItem,
+                () => textItem.IsBold = next,
+                () => textItem.IsBold = prev);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleItalicAsync()
+    {
+        bool next = !ActiveIsItalic;
+        ActiveIsItalic = next;
+        if (SelectedAnnotation is TextAnnotationItem textItem && textItem.IsItalic != next)
+        {
+            bool prev = textItem.IsItalic;
+            await ExecuteTextPropertyChangeAsync(
+                "Toggle Italic",
+                textItem,
+                () => textItem.IsItalic = next,
+                () => textItem.IsItalic = prev);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleUnderlineAsync()
+    {
+        bool next = !ActiveIsUnderline;
+        ActiveIsUnderline = next;
+        if (SelectedAnnotation is TextAnnotationItem textItem && textItem.IsUnderline != next)
+        {
+            bool prev = textItem.IsUnderline;
+            await ExecuteTextPropertyChangeAsync(
+                "Toggle Underline",
+                textItem,
+                () => textItem.IsUnderline = next,
+                () => textItem.IsUnderline = prev);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SetTextAlignmentAsync(string alignmentName)
+    {
+        if (!Enum.TryParse(alignmentName, ignoreCase: true, out TextAlignment next))
+        {
+            return;
+        }
+
+        ActiveTextAlignment = next;
+        if (SelectedAnnotation is TextAnnotationItem textItem && textItem.TextAlignment != next)
+        {
+            TextAlignment prev = textItem.TextAlignment;
+            await ExecuteTextPropertyChangeAsync(
+                "Change Alignment",
+                textItem,
+                () => textItem.TextAlignment = next,
+                () => textItem.TextAlignment = prev);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SetTextBackgroundColorAsync(string hexColor)
+    {
+        Color bg = string.Equals(hexColor, "Transparent", StringComparison.OrdinalIgnoreCase)
+            ? Colors.Transparent
+            : ParseColor(hexColor, Colors.Transparent);
+        ActiveTextBackgroundColor = bg;
+
+        if (SelectedAnnotation is TextAnnotationItem textItem && textItem.BackgroundColor != bg)
+        {
+            Color prev = textItem.BackgroundColor;
+            await ExecuteTextPropertyChangeAsync(
+                "Change Text Fill",
+                textItem,
+                () => textItem.BackgroundColor = bg,
+                () => textItem.BackgroundColor = prev);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CycleTextOpacityAsync()
+    {
+        double next = ActiveTextOpacity switch
+        {
+            > 0.92 => 0.85,
+            > 0.72 => 0.65,
+            > 0.50 => 0.40,
+            _ => 1.0
+        };
+        ActiveTextOpacity = next;
+
+        if (SelectedAnnotation is TextAnnotationItem textItem && Math.Abs(textItem.Opacity - next) > 0.01)
+        {
+            double prev = textItem.Opacity;
+            await ExecuteTextPropertyChangeAsync(
+                "Change Text Opacity",
+                textItem,
+                () => textItem.Opacity = next,
+                () => textItem.Opacity = prev);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDuplicateSelectedText))]
+    private async Task DuplicateSelectedTextAsync()
+    {
+        if (SelectedAnnotation is not TextAnnotationItem source || IsBusy)
+        {
+            return;
+        }
+
+        TextAnnotationItem copy = source.CloneForDuplicate();
+        var action = new DelegateUndoableAction(
+            "Duplicate Text",
+            async () =>
+            {
+                if (!_allAnnotations.Contains(copy))
+                {
+                    _allAnnotations.Add(copy);
+                }
+                await EnsureOnAnnotationPageAsync(copy.PageIndex);
+                RefreshActivePageAnnotations();
+                SelectedAnnotation = copy;
+            },
+            async () =>
+            {
+                _allAnnotations.Remove(copy);
+                if (ReferenceEquals(SelectedAnnotation, copy))
+                {
+                    SelectedAnnotation = null;
+                }
+                await EnsureOnAnnotationPageAsync(copy.PageIndex);
+                RefreshActivePageAnnotations();
+            });
+
+        await _undoRedoService.ExecuteAsync(action);
+        StatusMessage = "Duplicated text box (Ctrl+Z to undo).";
+    }
+
+    private bool CanDuplicateSelectedText() => HasDocument && !IsBusy && SelectedAnnotation is TextAnnotationItem;
 
     [RelayCommand]
     private async Task SetTextColorAsync(string hexColor)
@@ -997,11 +1205,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (SelectedAnnotation is TextAnnotationItem textItem && textItem.Color != color)
         {
             Color oldColor = textItem.Color;
-            var action = new DelegateUndoableAction(
+            await ExecuteTextPropertyChangeAsync(
                 "Change Text Color",
-                () => { textItem.Color = color; return Task.CompletedTask; },
-                () => { textItem.Color = oldColor; return Task.CompletedTask; });
-            await _undoRedoService.ExecuteAsync(action);
+                textItem,
+                () => textItem.Color = color,
+                () => textItem.Color = oldColor);
         }
     }
 
@@ -1096,45 +1304,32 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private bool CanDeleteSelectedAnnotation() => HasDocument && !IsBusy && SelectedAnnotation is not null;
 
-    public async Task<TextAnnotationItem> CreateTextAnnotationAsync(double normalizedX, double normalizedY)
+    public TextAnnotationItem CreateTextAnnotation(double normalizedX, double normalizedY)
     {
         var item = new TextAnnotationItem(
             CurrentPageIndex,
-            Math.Clamp(normalizedX, 0.0, 0.95),
-            Math.Clamp(normalizedY, 0.0, 0.95),
+            Math.Clamp(normalizedX, 0.0, 0.94),
+            Math.Clamp(normalizedY, 0.0, 0.94),
             string.Empty,
             ActiveFontSize,
-            ActiveTextColor)
+            ActiveTextColor,
+            ActiveFontFamily,
+            ActiveIsBold,
+            ActiveIsItalic,
+            ActiveIsUnderline,
+            ActiveTextAlignment,
+            ActiveTextBackgroundColor,
+            ActiveTextOpacity)
         {
             IsEditing = true
         };
 
-        var action = new DelegateUndoableAction(
-            "Add Text",
-            async () =>
-            {
-                if (!_allAnnotations.Contains(item))
-                {
-                    _allAnnotations.Add(item);
-                }
-                await EnsureOnAnnotationPageAsync(item.PageIndex);
-                RefreshActivePageAnnotations();
-                SelectedAnnotation = item;
-            },
-            async () =>
-            {
-                _allAnnotations.Remove(item);
-                if (ReferenceEquals(SelectedAnnotation, item))
-                {
-                    SelectedAnnotation = null;
-                }
-                await EnsureOnAnnotationPageAsync(item.PageIndex);
-                RefreshActivePageAnnotations();
-            });
-
-        await _undoRedoService.ExecuteAsync(action);
+        _uncommittedDraftIds.Add(item.Id);
+        _allAnnotations.Add(item);
+        RefreshActivePageAnnotations();
+        SelectedAnnotation = item;
         ActiveTool = EditorTool.Select;
-        StatusMessage = "Type text, then click outside or press Esc to finish.";
+        StatusMessage = "Type text, then click outside or press Esc / Ctrl+Enter to finish.";
         return item;
     }
 
@@ -1208,6 +1403,50 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public void CommitTextEdit(TextAnnotationItem item, string oldText, string newText)
     {
+        if (_uncommittedDraftIds.Remove(item.Id))
+        {
+            if (string.IsNullOrWhiteSpace(newText))
+            {
+                _allAnnotations.Remove(item);
+                if (ReferenceEquals(SelectedAnnotation, item))
+                {
+                    SelectedAnnotation = null;
+                }
+                RefreshActivePageAnnotations();
+                StatusMessage = "Cancelled empty text box.";
+                return;
+            }
+
+            string finalText = newText;
+            var addAction = new DelegateUndoableAction(
+                "Add Text",
+                async () =>
+                {
+                    item.Text = finalText;
+                    if (!_allAnnotations.Contains(item))
+                    {
+                        _allAnnotations.Add(item);
+                    }
+                    await EnsureOnAnnotationPageAsync(item.PageIndex);
+                    RefreshActivePageAnnotations();
+                    SelectedAnnotation = item;
+                },
+                async () =>
+                {
+                    _allAnnotations.Remove(item);
+                    if (ReferenceEquals(SelectedAnnotation, item))
+                    {
+                        SelectedAnnotation = null;
+                    }
+                    await EnsureOnAnnotationPageAsync(item.PageIndex);
+                    RefreshActivePageAnnotations();
+                });
+
+            _undoRedoService.PushExecuted(addAction);
+            StatusMessage = "Added text box (drag right edge to wrap, Ctrl+Z to undo).";
+            return;
+        }
+
         if (string.Equals(oldText, newText, StringComparison.Ordinal))
         {
             return;
@@ -1229,9 +1468,56 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _undoRedoService.PushExecuted(action);
     }
 
+    public void CommitTextBoxResize(TextAnnotationItem item, double? oldWidth, double? newWidth)
+    {
+        if (oldWidth == newWidth)
+        {
+            return;
+        }
+
+        var action = new DelegateUndoableAction(
+            "Resize Text Box",
+            async () =>
+            {
+                item.NormalizedBoxWidth = newWidth;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+            },
+            async () =>
+            {
+                item.NormalizedBoxWidth = oldWidth;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+            });
+
+        _undoRedoService.PushExecuted(action);
+    }
+
     public void SelectAnnotation(PdfAnnotationItem? item)
     {
         SelectedAnnotation = item;
+    }
+
+    private async Task ExecuteTextPropertyChangeAsync(
+        string description,
+        TextAnnotationItem target,
+        Action applyNew,
+        Action applyOld)
+    {
+        var action = new DelegateUndoableAction(
+            description,
+            async () =>
+            {
+                applyNew();
+                await EnsureOnAnnotationPageAsync(target.PageIndex);
+                SyncInspectorFromTextItem(target);
+            },
+            async () =>
+            {
+                applyOld();
+                await EnsureOnAnnotationPageAsync(target.PageIndex);
+                SyncInspectorFromTextItem(target);
+            });
+
+        await _undoRedoService.ExecuteAsync(action);
     }
 
     private async Task EnsureOnAnnotationPageAsync(int pageIndex)
@@ -1254,6 +1540,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ResetAnnotationsAndHistory(bool markDirtyWithoutUndo)
     {
         _allAnnotations.Clear();
+        _uncommittedDraftIds.Clear();
         ActivePageAnnotations.Clear();
         SelectedAnnotation = null;
         ActiveTool = EditorTool.Select;
@@ -1261,21 +1548,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _cleanUndoCount = markDirtyWithoutUndo ? -1 : 0;
     }
 
-    private void SyncFontSizeFromSelection(TextAnnotationItem textItem)
+    private void SyncInspectorFromTextItem(TextAnnotationItem textItem)
     {
         if (!ReferenceEquals(SelectedAnnotation, textItem))
         {
             return;
         }
 
-        _suppressFontSizeUndo = true;
+        _suppressInspectorSync = true;
         try
         {
+            ActiveFontFamily = textItem.FontFamilyName;
             ActiveFontSize = textItem.FontSizePoints;
+            ActiveIsBold = textItem.IsBold;
+            ActiveIsItalic = textItem.IsItalic;
+            ActiveIsUnderline = textItem.IsUnderline;
+            ActiveTextAlignment = textItem.TextAlignment;
+            ActiveTextColor = textItem.Color;
+            ActiveTextBackgroundColor = textItem.BackgroundColor;
+            ActiveTextOpacity = textItem.Opacity;
         }
         finally
         {
-            _suppressFontSizeUndo = false;
+            _suppressInspectorSync = false;
         }
     }
 
