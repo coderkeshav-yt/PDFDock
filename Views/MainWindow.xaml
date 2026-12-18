@@ -54,145 +54,166 @@
                 Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="12,8">
+                Padding="14,9">
             <DockPanel LastChildFill="False">
-                <!-- File Operations -->
+                <!-- Left: Always-available Open + Document tools when open -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                     <Button Style="{StaticResource AccentButtonStyle}"
                             Command="{Binding OpenFileCommand}"
+                            Padding="13,6"
                             ToolTip="Open PDF (Ctrl+O)">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M3,5 C3,3.895 3.895,3 5,3 L9.586,3 C10.116,3 10.625,3.211 11,3.586 L12.414,5 L19,5 C20.105,5 21,5.895 21,7 L21,18 C21,19.105 20.105,20 19,20 L5,20 C3.895,20 3,19.105 3,18 Z"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="15" Height="15" Stretch="Uniform" Margin="0,0,6,0" />
+                                  Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0" />
                             <TextBlock Text="Open" />
                         </StackPanel>
                     </Button>
 
+                    <!-- Shown only on Welcome screen -->
                     <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SaveCommand}"
-                            ToolTip="Save safely (Ctrl+S)"
-                            Margin="6,0,2,0">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="M5,3 L16,3 L21,8 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 L3,5 C3,3.9 3.9,3 5,3 Z M7,5 L7,10 L15,10 L15,5 Z M7,14 L7,19 L17,19 L17,14 Z"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0" />
-                            <TextBlock Text="Save" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding SaveAsCommand}"
-                            ToolTip="Save As (Ctrl+Shift+S)">
-                        <TextBlock Text="Save As" />
-                    </Button>
-
-                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-
-                    <!-- Edit Operations -->
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding RotateLeftCommand}"
-                            ToolTip="Rotate current page 90° left">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="M12,5 L12,1 L7,6 L12,11 L12,7 C15.31,7 18,9.69 18,13 C18,16.31 15.31,19 12,19 C8.69,19 6,16.31 6,13 L4,13 C4,17.42 7.58,21 12,21 C16.42,21 20,17.42 20,13 C20,8.58 16.42,5 12,5 Z"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
-                            <TextBlock Text="Rotate L" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding RotateRightCommand}"
-                            ToolTip="Rotate current page 90° right">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="M12,5 L12,1 L17,6 L12,11 L12,7 C8.69,7 6,9.69 6,13 C6,16.31 8.69,19 12,19 C15.31,19 18,16.31 18,13 L20,13 C20,17.42 16.42,21 12,21 C7.58,21 4,17.42 4,13 C4,8.58 7.58,5 12,5 Z"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
-                            <TextBlock Text="Rotate R" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding MergePdfCommand}"
-                            ToolTip="Append another PDF to the end of this document">
+                            Command="{Binding CombinePdfsCommand}"
+                            Visibility="{Binding HasDocument, Converter={StaticResource InverseBoolToVis}}"
+                            Margin="6,0,0,0"
+                            ToolTip="Select multiple PDFs to merge into one document">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M19,13 L13,13 L13,19 L11,19 L11,13 L5,13 L5,11 L11,11 L11,5 L13,5 L13,11 L19,11 Z"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" />
-                            <TextBlock Text="Append PDF" />
+                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" />
+                            <TextBlock Text="Combine PDFs" />
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource DangerToolbarButtonStyle}"
-                            Command="{Binding DeleteCurrentPageCommand}"
-                            ToolTip="Delete current page">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="M6,19 C6,20.1 6.9,21 8,21 L16,21 C17.1,21 18,20.1 18,19 L18,7 L6,7 Z M19,4 L15.5,4 L14.5,3 L9.5,3 L8.5,4 L5,4 L5,6 L19,6 Z"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" />
-                            <TextBlock Text="Delete Page" />
-                        </StackPanel>
-                    </Button>
+                    <!-- Document-only actions -->
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding HasDocument, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding SaveCommand}"
+                                ToolTip="Save safely (Ctrl+S)"
+                                Margin="6,0,2,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M5,3 L16,3 L21,8 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 L3,5 C3,3.9 3.9,3 5,3 Z M7,5 L7,10 L15,10 L15,5 Z M7,14 L7,19 L17,19 L17,14 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0" />
+                                <TextBlock Text="Save" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding SaveAsCommand}"
+                                ToolTip="Save As (Ctrl+Shift+S)">
+                            <TextBlock Text="Save As" />
+                        </Button>
+
+                        <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+
+                        <!-- Edit Operations -->
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding RotateLeftCommand}"
+                                ToolTip="Rotate current page 90° left">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M12,5 L12,1 L7,6 L12,11 L12,7 C15.31,7 18,9.69 18,13 C18,16.31 15.31,19 12,19 C8.69,19 6,16.31 6,13 L4,13 C4,17.42 7.58,21 12,21 C16.42,21 20,17.42 20,13 C20,8.58 16.42,5 12,5 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
+                                <TextBlock Text="Rotate L" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding RotateRightCommand}"
+                                ToolTip="Rotate current page 90° right">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M12,5 L12,1 L17,6 L12,11 L12,7 C8.69,7 6,9.69 6,13 C6,16.31 8.69,19 12,19 C15.31,19 18,16.31 18,13 L20,13 C20,17.42 16.42,21 12,21 C7.58,21 4,17.42 4,13 C4,8.58 7.58,5 12,5 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
+                                <TextBlock Text="Rotate R" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding MergePdfCommand}"
+                                ToolTip="Append another PDF to the end of this document">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M19,13 L13,13 L13,19 L11,19 L11,13 L5,13 L5,11 L11,11 L11,5 L13,5 L13,11 L19,11 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" />
+                                <TextBlock Text="Append PDF" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource DangerToolbarButtonStyle}"
+                                Command="{Binding DeleteCurrentPageCommand}"
+                                ToolTip="Delete current page">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M6,19 C6,20.1 6.9,21 8,21 L16,21 C17.1,21 18,20.1 18,19 L18,7 L6,7 Z M19,4 L15.5,4 L14.5,3 L9.5,3 L8.5,4 L5,4 L5,6 L19,6 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" />
+                                <TextBlock Text="Delete Page" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
 
-                <!-- Right Controls: Navigation, Zoom, Theme -->
+                <!-- Right Controls: Navigation, Zoom (document only), Theme -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <!-- Page Navigation -->
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding PreviousPageCommand}"
-                            ToolTip="Previous Page (PageUp)"
-                            Content="◀" />
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding HasDocument, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding PreviousPageCommand}"
+                                ToolTip="Previous Page (PageUp)"
+                                Content="◀" />
 
-                    <TextBox x:Name="PageJumpBox"
-                             Style="{StaticResource PageInputTextBoxStyle}"
-                             Width="44"
-                             Margin="4,0"
-                             IsEnabled="{Binding HasDocument}"
-                             Text="{Binding JumpToPageText, UpdateSourceTrigger=PropertyChanged}"
-                             KeyDown="PageJumpBox_KeyDown"
-                             LostFocus="PageJumpBox_LostFocus"
-                             ToolTip="Enter page number and press Enter" />
+                        <TextBox x:Name="PageJumpBox"
+                                 Style="{StaticResource PageInputTextBoxStyle}"
+                                 Width="44"
+                                 Margin="4,0"
+                                 IsEnabled="{Binding HasDocument}"
+                                 Text="{Binding JumpToPageText, UpdateSourceTrigger=PropertyChanged}"
+                                 KeyDown="PageJumpBox_KeyDown"
+                                 LostFocus="PageJumpBox_LostFocus"
+                                 ToolTip="Enter page number and press Enter" />
 
-                    <TextBlock Text="{Binding PageIndicatorText}"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               FontSize="12.5"
-                               Margin="4,0,6,0" />
+                        <TextBlock Text="{Binding PageIndicatorText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontSize="12.5"
+                                   Margin="4,0,6,0" />
 
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding NextPageCommand}"
-                            ToolTip="Next Page (PageDown)"
-                            Content="▶" />
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding NextPageCommand}"
+                                ToolTip="Next Page (PageDown)"
+                                Content="▶" />
 
-                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                        <Border Style="{StaticResource ToolbarSeparatorStyle}" />
 
-                    <!-- Zoom Controls -->
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding ZoomOutCommand}"
-                            ToolTip="Zoom Out (Ctrl+-)"
-                            Content="−"
-                            FontSize="15"
-                            Padding="10,4" />
+                        <!-- Zoom Controls -->
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding ZoomOutCommand}"
+                                ToolTip="Zoom Out (Ctrl+-)"
+                                Content="−"
+                                FontSize="15"
+                                Padding="10,4" />
 
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding ResetZoomCommand}"
-                            ToolTip="Reset Zoom to 100% (Ctrl+0)"
-                            MinWidth="54"
-                            Content="{Binding ZoomPercentageText}" />
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding ResetZoomCommand}"
+                                ToolTip="Reset Zoom to 100% (Ctrl+0)"
+                                MinWidth="54"
+                                Content="{Binding ZoomPercentageText}" />
 
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding ZoomInCommand}"
-                            ToolTip="Zoom In (Ctrl++)"
-                            Content="+"
-                            FontSize="15"
-                            Padding="10,4" />
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding ZoomInCommand}"
+                                ToolTip="Zoom In (Ctrl++)"
+                                Content="+"
+                                FontSize="15"
+                                Padding="10,4" />
 
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding FitToWidthCommand}"
-                            ToolTip="Fit page to viewport width"
-                            Content="Fit Width" />
+                        <Button Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding FitToWidthCommand}"
+                                ToolTip="Fit page to viewport width"
+                                Content="Fit Width" />
 
-                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                        <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    </StackPanel>
 
                     <!-- Theme Switch -->
                     <Button Style="{StaticResource ToolbarButtonStyle}"
@@ -201,10 +222,10 @@
                         <TextBlock>
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="🌙 Dark" />
+                                    <Setter Property="Text" Value="🌙 Dark Mode" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
-                                            <Setter Property="Text" Value="☀ Light" />
+                                            <Setter Property="Text" Value="☀ Light Mode" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -217,79 +238,63 @@
 
         <!-- Main Workspace -->
         <Grid Grid.Row="1">
-            <!-- Modern Welcome Hub -->
+            <!-- Studio Welcome Workspace -->
             <Grid Visibility="{Binding HasDocument, Converter={StaticResource InverseBoolToVis}}"
-                  Background="{DynamicResource CanvasBrush}">
-                <!-- Subtle Ambient Glow -->
-                <Border IsHitTestVisible="False">
-                    <Border.Background>
-                        <RadialGradientBrush GradientOrigin="0.5,0.08" Center="0.5,0.08" RadiusX="0.65" RadiusY="0.55">
-                            <GradientStop Color="{DynamicResource HeroGlowColor}" Offset="0.0" />
-                            <GradientStop Color="#00000000" Offset="1.0" />
-                        </RadialGradientBrush>
-                    </Border.Background>
-                </Border>
-
+                  Background="{DynamicResource AppBackgroundBrush}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <Grid MaxWidth="940"
+                    <Grid MaxWidth="920"
                           VerticalAlignment="Center"
                           HorizontalAlignment="Stretch"
-                          Margin="40,32">
+                          Margin="44,32">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="20" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- Hero Header -->
-                        <DockPanel Grid.Row="0" Margin="0,0,0,26">
-                            <Button DockPanel.Dock="Right"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    Command="{Binding OpenFileCommand}"
-                                    Padding="20,10"
-                                    FontSize="13.5"
-                                    VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="M3,5 C3,3.895 3.895,3 5,3 L9.586,3 C10.116,3 10.625,3.211 11,3.586 L12.414,5 L19,5 C20.105,5 21,5.895 21,7 L21,18 C21,19.105 20.105,20 19,20 L5,20 C3.895,20 3,19.105 3,18 Z"
-                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" />
-                                    <TextBlock Text="Browse PDF..." />
-                                </StackPanel>
-                            </Button>
+                        <!-- Hero Studio Banner Card -->
+                        <Border Grid.Row="0"
+                                Background="{DynamicResource CardBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="16"
+                                Padding="34,30">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="28" ShadowDepth="4" Opacity="0.08" Color="#000000" />
+                            </Border.Effect>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.35*" />
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <!-- Custom Layered Brand Emblem -->
-                                <Border Width="54" Height="54" CornerRadius="14" Margin="0,0,16,0">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                            <GradientStop Color="#3B82F6" Offset="0" />
-                                            <GradientStop Color="#1D4ED8" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.30" Color="#1D4ED8" />
-                                    </Border.Effect>
-                                    <Grid>
-                                        <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 Z M13,9 L13,3.5 L18.5,9 Z"
-                                              Fill="#FFFFFF"
-                                              Width="24" Height="24" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-
-                                <StackPanel VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Left Editorial Copy & Actions -->
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                        <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,10,0">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#3B82F6" Offset="0" />
+                                                    <GradientStop Color="#1D4ED8" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                            <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 Z M13,9 L13,3.5 L18.5,9 Z"
+                                                  Fill="#FFFFFF"
+                                                  Width="13" Height="13" Stretch="Uniform"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
                                         <TextBlock Text="PDFDock"
-                                                   FontSize="26"
+                                                   FontSize="15"
                                                    FontWeight="Bold"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                   VerticalAlignment="Center" />
                                         <Border Background="{DynamicResource AccentSoftBrush}"
-                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderBrush="{DynamicResource AccentBorderBrush}"
                                                 BorderThickness="1"
                                                 CornerRadius="99"
-                                                Padding="9,2"
-                                                Margin="10,2,0,0"
+                                                Padding="8,2"
+                                                Margin="10,0,0,0"
                                                 VerticalAlignment="Center">
                                             <TextBlock Text="v1.0"
                                                        FontSize="11"
@@ -297,103 +302,212 @@
                                                        Foreground="{DynamicResource AccentBrush}" />
                                         </Border>
                                     </StackPanel>
-                                    <TextBlock Text="Fast, private desktop PDF viewer &amp; editor — zero cloud uploads, zero file locks."
+
+                                    <TextBlock Text="Read, rotate &amp; merge PDFs without the bloat."
+                                               FontSize="25"
+                                               FontWeight="Bold"
+                                               TextWrapping="Wrap"
+                                               LineHeight="32" />
+
+                                    <TextBlock Text="Instant PDFium page rendering, lazy thumbnails, and atomic temp-file saves — completely offline with zero file locks."
                                                FontSize="13.5"
                                                Foreground="{DynamicResource TextSecondaryBrush}"
-                                               Margin="0,4,0,0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </DockPanel>
+                                               TextWrapping="Wrap"
+                                               LineHeight="20"
+                                               Margin="0,10,0,22" />
 
-                        <!-- Main Bento Row: Dropzone + Recent Files -->
-                        <Grid Grid.Row="1" Margin="0,0,0,18">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource AccentButtonStyle}"
+                                                Command="{Binding OpenFileCommand}"
+                                                Padding="20,10"
+                                                FontSize="13.5">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M3,5 C3,3.895 3.895,3 5,3 L9.586,3 C10.116,3 10.625,3.211 11,3.586 L12.414,5 L19,5 C20.105,5 21,5.895 21,7 L21,18 C21,19.105 20.105,20 19,20 L5,20 C3.895,20 3,19.105 3,18 Z"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" />
+                                                <TextBlock Text="Open PDF" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CombinePdfsCommand}"
+                                                Padding="18,10"
+                                                FontSize="13.5"
+                                                Margin="10,0,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M19,13 L13,13 L13,19 L11,19 L11,13 L5,13 L5,11 L11,11 L11,5 L13,5 L13,11 L19,11 Z"
+                                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" />
+                                                <TextBlock Text="Combine PDFs..." />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- Right: Stylized Layered PDF Document Artwork -->
+                                <Grid Grid.Column="2"
+                                      Width="230"
+                                      Height="176"
+                                      VerticalAlignment="Center"
+                                      IsHitTestVisible="False">
+                                    <!-- Back Sheet -->
+                                    <Border Width="126" Height="156"
+                                            CornerRadius="10"
+                                            Background="{DynamicResource CardElevatedBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,14,0">
+                                        <Border.RenderTransform>
+                                            <RotateTransform Angle="7" CenterX="63" CenterY="78" />
+                                        </Border.RenderTransform>
+                                    </Border>
+
+                                    <!-- Middle Accent Sheet -->
+                                    <Border Width="126" Height="156"
+                                            CornerRadius="10"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            BorderBrush="{DynamicResource AccentBorderBrush}"
+                                            BorderThickness="1"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Margin="22,0,0,0">
+                                        <Border.RenderTransform>
+                                            <RotateTransform Angle="-4" CenterX="63" CenterY="78" />
+                                        </Border.RenderTransform>
+                                    </Border>
+
+                                    <!-- Front Hero Document Sheet -->
+                                    <Border Width="134" Height="162"
+                                            CornerRadius="10"
+                                            Background="{DynamicResource SurfaceBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            Padding="14"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Margin="26,0,0,0">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.14" Color="#000000" />
+                                        </Border.Effect>
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,14">
+                                                <Border Background="{DynamicResource AccentBrush}"
+                                                        CornerRadius="4"
+                                                        Padding="6,2"
+                                                        DockPanel.Dock="Left">
+                                                    <TextBlock Text="PDF"
+                                                               FontSize="9.5"
+                                                               FontWeight="Bold"
+                                                               Foreground="#FFFFFF" />
+                                                </Border>
+                                                <Border Height="6" Width="28" CornerRadius="3"
+                                                        Background="{DynamicResource BorderSubtleBrush}"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Center" />
+                                            </DockPanel>
+
+                                            <Border Height="8" CornerRadius="4" Background="{DynamicResource TextPrimaryBrush}" Opacity="0.18" Margin="0,0,18,8" />
+                                            <Border Height="6" CornerRadius="3" Background="{DynamicResource TextSecondaryBrush}" Opacity="0.22" Margin="0,0,6,6" />
+                                            <Border Height="6" CornerRadius="3" Background="{DynamicResource TextSecondaryBrush}" Opacity="0.22" Margin="0,0,26,14" />
+
+                                            <Border Height="42" CornerRadius="6"
+                                                    Background="{DynamicResource AccentSoftBrush}"
+                                                    BorderBrush="{DynamicResource AccentBorderBrush}"
+                                                    BorderThickness="1"
+                                                    Margin="0,0,0,12">
+                                                <Path Data="M4,17 L10,11 L14,15 L18,9 L22,17 Z"
+                                                      Fill="{DynamicResource AccentBrush}"
+                                                      Opacity="0.55"
+                                                      Width="26" Height="18" Stretch="Uniform"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+
+                                            <Border Height="6" CornerRadius="3" Background="{DynamicResource TextSecondaryBrush}" Opacity="0.18" Margin="0,0,14,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Lower Two-Column Workspace -->
+                        <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.15*" />
-                                <ColumnDefinition Width="18" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="1.15*" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- Left: Interactive Dropzone Card -->
-                            <Border Grid.Column="0"
-                                    Background="{DynamicResource CardBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="14"
-                                    Padding="18">
-                                <Border.Effect>
-                                    <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.10" Color="#000000" />
-                                </Border.Effect>
-                                <Button Style="{StaticResource DropzoneButtonStyle}"
-                                        Command="{Binding OpenFileCommand}"
-                                        MinHeight="240">
-                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Border Width="58" Height="58" CornerRadius="29"
-                                                Background="{DynamicResource AccentSoftBrush}"
-                                                HorizontalAlignment="Center"
-                                                Margin="0,0,0,16">
-                                            <Path Data="M12,3 L7,8 L10.5,8 L10.5,15 L13.5,15 L13.5,8 L17,8 Z M5,17 L5,19 L19,19 L19,17 L21,17 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 L3,17 Z"
-                                                  Fill="{DynamicResource AccentBrush}"
-                                                  Width="26" Height="26" Stretch="Uniform"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
-                                        <TextBlock Text="Drop a PDF file anywhere"
-                                                   FontSize="16"
-                                                   FontWeight="SemiBold"
-                                                   HorizontalAlignment="Center" />
-                                        <TextBlock Text="or click this area to choose a document from your PC"
-                                                   FontSize="12.5"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                   HorizontalAlignment="Center"
-                                                   Margin="0,6,0,16" />
+                            <!-- Left: Clean Single-Layer Interactive Drop Zone -->
+                            <Button Grid.Column="0"
+                                    Style="{StaticResource DropzoneButtonStyle}"
+                                    Command="{Binding OpenFileCommand}"
+                                    MinHeight="230">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Border Width="52" Height="52" CornerRadius="26"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            BorderBrush="{DynamicResource AccentBorderBrush}"
+                                            BorderThickness="1"
+                                            HorizontalAlignment="Center"
+                                            Margin="0,0,0,14">
+                                        <Path Data="M12,3 L7,8 L10.5,8 L10.5,15 L13.5,15 L13.5,8 L17,8 Z M5,17 L5,19 L19,19 L19,17 L21,17 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 L3,17 Z"
+                                              Fill="{DynamicResource AccentBrush}"
+                                              Width="22" Height="22" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="Drop a PDF file here"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="or click to browse from File Explorer"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
 
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Border Style="{StaticResource ShortcutChipStyle}" Margin="0,0,8,0">
-                                                <TextBlock Text="Ctrl + O  Open"
-                                                           FontSize="11.5"
-                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            </Border>
-                                            <Border Style="{StaticResource ShortcutChipStyle}">
-                                                <TextBlock Text=".PDF  Supported"
-                                                           FontSize="11.5"
-                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            </Border>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Button>
-                            </Border>
-
-                            <!-- Right: Recent Documents Card -->
+                            <!-- Right: Recent Documents + Keycap Shortcuts -->
                             <Border Grid.Column="2"
                                     Background="{DynamicResource CardBrush}"
                                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                                     BorderThickness="1"
                                     CornerRadius="14"
-                                    Padding="20">
-                                <Border.Effect>
-                                    <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.10" Color="#000000" />
-                                </Border.Effect>
+                                    Padding="20,18">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
 
-                                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
                                         <Button DockPanel.Dock="Right"
                                                 Style="{StaticResource ToolbarButtonStyle}"
                                                 Command="{Binding ClearRecentFilesCommand}"
                                                 Visibility="{Binding HasRecentFiles, Converter={StaticResource BoolToVis}}"
-                                                Padding="8,3"
+                                                Padding="8,2"
                                                 FontSize="11.5"
                                                 Content="Clear" />
-                                        <TextBlock Text="RECENT DOCUMENTS"
-                                                   FontSize="11.5"
+                                        <TextBlock Text="{Binding HasRecentFiles, Converter={StaticResource BoolToVis}}" Visibility="Collapsed" />
+                                        <TextBlock FontSize="11.5"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextSecondaryBrush}"
-                                                   VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="KEYBOARD SHORTCUTS" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasRecentFiles}" Value="True">
+                                                            <Setter Property="Text" Value="RECENT DOCUMENTS" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </DockPanel>
 
-                                    <!-- Recent List -->
+                                    <!-- Recent Files List -->
                                     <ItemsControl Grid.Row="1"
                                                   ItemsSource="{Binding RecentFiles}"
                                                   Visibility="{Binding HasRecentFiles, Converter={StaticResource BoolToVis}}">
@@ -402,19 +516,20 @@
                                                 <Button Style="{StaticResource RecentItemButtonStyle}"
                                                         Command="{Binding DataContext.OpenRecentFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"
-                                                        Margin="0,2">
+                                                        Margin="0,1">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
                                                         <Border Grid.Column="0"
-                                                                Width="32" Height="32" CornerRadius="7"
+                                                                Width="30" Height="30" CornerRadius="7"
                                                                 Background="{DynamicResource AccentSoftBrush}"
                                                                 Margin="0,0,10,0">
                                                             <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 Z M13,9 L13,3.5 L18.5,9 Z"
                                                                   Fill="{DynamicResource AccentBrush}"
-                                                                  Width="15" Height="15" Stretch="Uniform"
+                                                                  Width="14" Height="14" Stretch="Uniform"
                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         </Border>
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -427,117 +542,56 @@
                                                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                                                        TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{Binding RelativeTimeText}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="10,0,0,0" />
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- Empty Recent State -->
+                                    <!-- Clean Keycap Shortcuts when no recent files yet -->
                                     <StackPanel Grid.Row="1"
                                                 VerticalAlignment="Center"
-                                                HorizontalAlignment="Center"
-                                                Margin="12,24"
                                                 Visibility="{Binding HasRecentFiles, Converter={StaticResource InverseBoolToVis}}">
-                                        <Border Width="42" Height="42" CornerRadius="10"
-                                                Background="{DynamicResource CardElevatedBrush}"
-                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                BorderThickness="1"
-                                                HorizontalAlignment="Center"
-                                                Margin="0,0,0,10">
-                                            <Path Data="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M12,20 C7.59,20 4,16.41 4,12 C4,7.59 7.59,4 12,4 C16.41,4 20,7.59 20,12 C20,16.41 16.41,20 12,20 Z M12.5,7 L11,7 L11,13 L16.25,16.15 L17,14.92 L12.5,12.25 Z"
-                                                  Fill="{DynamicResource TextSecondaryBrush}"
-                                                  Width="18" Height="18" Stretch="Uniform"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
-                                        <TextBlock Text="No recent files yet"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   HorizontalAlignment="Center" />
-                                        <TextBlock Text="Opened or saved PDFs will appear here for quick one-click reopening."
-                                                   FontSize="11.5"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                   TextAlignment="Center"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,4,0,0" />
+                                        <DockPanel Margin="0,6">
+                                            <Border Style="{StaticResource KbdCapStyle}" DockPanel.Dock="Right">
+                                                <TextBlock Text="Ctrl + O" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="Open PDF document" FontSize="13" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Opacity="0.6" />
+
+                                        <DockPanel Margin="0,8">
+                                            <Border Style="{StaticResource KbdCapStyle}" DockPanel.Dock="Right">
+                                                <TextBlock Text="Ctrl + S" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="Save safely (atomic temp write)" FontSize="13" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Opacity="0.6" />
+
+                                        <DockPanel Margin="0,8">
+                                            <Border Style="{StaticResource KbdCapStyle}" DockPanel.Dock="Right">
+                                                <TextBlock Text="Ctrl + Scroll" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="Smooth zoom in &amp; out" FontSize="13" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Opacity="0.6" />
+
+                                        <DockPanel Margin="0,8">
+                                            <Border Style="{StaticResource KbdCapStyle}" DockPanel.Dock="Right">
+                                                <TextBlock Text="PgUp / PgDn" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="Previous &amp; next page" FontSize="13" VerticalAlignment="Center" />
+                                        </DockPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>
                         </Grid>
-
-                        <!-- Bottom Capabilities & Shortcuts Strip -->
-                        <UniformGrid Grid.Row="2" Columns="4">
-                            <Border Background="{DynamicResource CardBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="14,12"
-                                    Margin="0,0,10,0">
-                                <StackPanel>
-                                    <TextBlock Text="PDFium Rendering"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               Margin="0,0,0,3" />
-                                    <TextBlock Text="Crisp HiDPI zoom (Ctrl + Wheel), Fit Width &amp; lazy thumbnails."
-                                               FontSize="11.5"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource CardBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="14,12"
-                                    Margin="0,0,10,0">
-                                <StackPanel>
-                                    <TextBlock Text="Page Editing"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               Margin="0,0,0,3" />
-                                    <TextBlock Text="Rotate 90° L/R, delete pages, and merge/append PDFs."
-                                               FontSize="11.5"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource CardBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="14,12"
-                                    Margin="0,0,10,0">
-                                <StackPanel>
-                                    <TextBlock Text="Atomic Safe Save"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               Margin="0,0,0,3" />
-                                    <TextBlock Text="Writes to temp first so originals stay unlocked and safe."
-                                               FontSize="11.5"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="{DynamicResource CardBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="14,12">
-                                <StackPanel>
-                                    <TextBlock Text="Shortcuts"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               Margin="0,0,0,3" />
-                                    <TextBlock Text="Ctrl+O Open • Ctrl+S Save • Ctrl+0 Reset • PgUp/PgDn"
-                                               FontSize="11.5"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
                     </Grid>
                 </ScrollViewer>
             </Grid>

@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PDFDock.Models;
@@ -19,6 +21,9 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private bool _isCloseConfirmed;
 
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
     public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
@@ -27,7 +32,32 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         _viewModel.ScrollThumbnailIntoViewRequested += OnScrollThumbnailIntoViewRequested;
+        _viewModel.ThemeChanged += OnThemeChanged;
+        SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        ApplyTitleBarTheme(_viewModel.IsDarkTheme);
+    }
+
+    private void OnThemeChanged(bool isDark)
+    {
+        ApplyTitleBarTheme(isDark);
+    }
+
+    private void ApplyTitleBarTheme(bool isDark)
+    {
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int useDark = isDark ? 1 : 0;
+        const int DwmwaUseImmersiveDarkMode = 20;
+        _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref useDark, sizeof(int));
     }
 
     private static BitmapSource CreateAppIcon()
@@ -192,6 +222,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _viewModel.ScrollThumbnailIntoViewRequested -= OnScrollThumbnailIntoViewRequested;
+        _viewModel.ThemeChanged -= OnThemeChanged;
+        SourceInitialized -= OnSourceInitialized;
         Loaded -= OnLoaded;
         base.OnClosed(e);
     }

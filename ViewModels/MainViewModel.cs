@@ -80,6 +80,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenFileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CombinePdfsCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveAsCommand))]
     [NotifyCanExecuteChangedFor(nameof(RotateLeftCommand))]
@@ -193,6 +194,88 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         await OpenFileFromPathAsync(selectedPath);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenFile))]
+    private async Task CombinePdfsAsync()
+    {
+        IReadOnlyList<string> selectedPaths = _dialogService.ShowOpenMultiplePdfsDialog("Select PDFs to Combine");
+        if (selectedPaths.Count == 0)
+        {
+            return;
+        }
+
+        if (selectedPaths.Count == 1)
+        {
+            await OpenFileFromPathAsync(selectedPaths[0]);
+            return;
+        }
+
+        if (!await ConfirmCanDiscardOrSaveAsync())
+        {
+            return;
+        }
+
+        CancelPendingRenders();
+        IsBusy = true;
+        StatusMessage = $"Combining {selectedPaths.Count} PDF files...";
+
+        string? oldWorkingPath = _document?.WorkingFilePath;
+        string? newWorkingPath = null;
+
+        try
+        {
+            newWorkingPath = await _editService.CreateWorkingCopyAsync(selectedPaths[0]);
+            for (int i = 1; i < selectedPaths.Count; i++)
+            {
+                await _editService.MergePdfAsync(newWorkingPath, selectedPaths[i]);
+            }
+
+            IReadOnlyList<System.Drawing.SizeF> sizes = await _renderService.GetPageSizesAsync(newWorkingPath);
+            _renderService.ClearCache();
+            _editService.ReleaseWorkingCopy(oldWorkingPath);
+
+            _document = new PdfDocumentState
+            {
+                OriginalFilePath = null,
+                WorkingFilePath = newWorkingPath,
+                PageCount = sizes.Count,
+                PageSizes = sizes,
+                HasUnsavedChanges = true
+            };
+
+            HasDocument = true;
+            HasUnsavedChanges = true;
+            PageCount = sizes.Count;
+            CurrentPageIndex = 0;
+            JumpToPageText = "1";
+            IsFitToWidth = true;
+
+            RebuildThumbnailPlaceholders(sizes.Count);
+            ApplyFitToWidthZoom();
+            UpdateDisplayedPageDimensions();
+            SyncThumbnailSelection(0);
+
+            StatusMessage = $"Combined {selectedPaths.Count} PDFs ({PageCount} pages). Use Save to choose output file.";
+            OnPropertyChanged(nameof(WindowTitle));
+
+            await RenderCurrentPageAsync();
+            PreloadAdjacentThumbnails(0);
+        }
+        catch (Exception ex)
+        {
+            if (newWorkingPath is not null)
+            {
+                _editService.ReleaseWorkingCopy(newWorkingPath);
+            }
+
+            StatusMessage = "Combine failed.";
+            _dialogService.ShowError($"Could not combine PDFs:\n{ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private bool CanOpenFile() => !IsBusy;

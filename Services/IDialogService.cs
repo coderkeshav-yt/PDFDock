@@ -16,6 +16,7 @@ public enum UnsavedChangesChoice
 public interface IDialogService
 {
     string? ShowOpenPdfDialog(string title = "Open PDF");
+    IReadOnlyList<string> ShowOpenMultiplePdfsDialog(string title = "Select PDFs to Combine");
     string? ShowSavePdfDialog(string? defaultFileName = null, string title = "Save PDF As");
     bool Confirm(string message, string title);
     UnsavedChangesChoice ConfirmUnsavedChanges(string documentName);

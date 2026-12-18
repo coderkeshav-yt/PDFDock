@@ -25,6 +25,21 @@ public sealed class WpfDialogService : IDialogService
             : null;
     }
 
+    public IReadOnlyList<string> ShowOpenMultiplePdfsDialog(string title = "Select PDFs to Combine")
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = title,
+            Filter = PdfFilter,
+            CheckFileExists = true,
+            Multiselect = true
+        };
+
+        return dialog.ShowDialog(Application.Current?.MainWindow) == true
+            ? dialog.FileNames
+            : [];
+    }
+
     public string? ShowSavePdfDialog(string? defaultFileName = null, string title = "Save PDF As")
     {
         var dialog = new SaveFileDialog
