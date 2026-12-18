@@ -26,6 +26,9 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis" />
+        <converters:NormalizedToPixelConverter x:Key="NormalizedToPixelConverter" />
+        <converters:PointsToScreenFontSizeConverter x:Key="PointsToScreenFontSizeConverter" />
+        <converters:ColorToBrushConverter x:Key="ColorToBrushConverter" />
     </Window.Resources>
 
     <Window.InputBindings>
@@ -44,6 +47,7 @@
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -236,8 +240,184 @@
             </DockPanel>
         </Border>
 
+        <!-- Secondary Annotation & History Bar (Document Only) -->
+        <Border Grid.Row="1"
+                Visibility="{Binding HasDocument, Converter={StaticResource BoolToVis}}"
+                Background="{DynamicResource CardElevatedBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="14,6">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <!-- Undo / Redo -->
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding UndoCommand}"
+                            ToolTip="{Binding UndoTooltip}"
+                            Padding="9,5">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M12.5,8 C9.85,8 7.45,9 5.6,10.6 L2,7 L2,16 L11,16 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
+                            <TextBlock Text="Undo" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding RedoCommand}"
+                            ToolTip="{Binding RedoTooltip}"
+                            Padding="9,5">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M18.4,10.6 C16.55,9 14.15,8 11.5,8 C6.85,8 2.92,11.03 1.54,15.22 L3.9,16 C4.95,12.81 7.95,10.5 11.5,10.5 C13.45,10.5 15.23,11.22 16.62,12.38 L13,16 L22,16 L22,7 Z"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
+                            <TextBlock Text="Redo" />
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+
+                    <!-- Interactive Tools -->
+                    <RadioButton Style="{StaticResource ToolRadioButtonStyle}"
+                                 GroupName="EditorTools"
+                                 IsChecked="{Binding IsSelectTool, Mode=OneWay}"
+                                 Command="{Binding SetToolCommand}"
+                                 CommandParameter="{x:Static models:EditorTool.Select}"
+                                 ToolTip="Select, move, or double-click text annotations">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M7,2 L19,13 L13.5,13.5 L16.5,20 L14,21 L11,14.5 L7,18 Z"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Width="12" Height="13" Stretch="Uniform" Margin="0,0,5,0" />
+                            <TextBlock Text="Select" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton Style="{StaticResource ToolRadioButtonStyle}"
+                                 GroupName="EditorTools"
+                                 IsChecked="{Binding IsAddTextTool, Mode=OneWay}"
+                                 Command="{Binding SetToolCommand}"
+                                 CommandParameter="{x:Static models:EditorTool.AddText}"
+                                 ToolTip="Click on the page to place an editable text overlay">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="T"
+                                       FontWeight="Bold"
+                                       FontFamily="Georgia"
+                                       FontSize="13.5"
+                                       Margin="0,0,5,0" />
+                            <TextBlock Text="Add Text" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton Style="{StaticResource ToolRadioButtonStyle}"
+                                 GroupName="EditorTools"
+                                 IsChecked="{Binding IsHighlightTool, Mode=OneWay}"
+                                 Command="{Binding SetToolCommand}"
+                                 CommandParameter="{x:Static models:EditorTool.Highlight}"
+                                 ToolTip="Click and drag over the page to draw a highlight">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M15.2,3.8 L20.2,8.8 L9.8,19.2 L4.8,19.2 L4.8,14.2 Z M3,21 L21,21 L21,22.5 L3,22.5 Z"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" />
+                            <TextBlock Text="Highlight" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+
+                    <!-- Text Color & Font Size -->
+                    <TextBlock Text="Text:"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0" />
+
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetTextColorCommand}"
+                            CommandParameter="#111827"
+                            Padding="4"
+                            ToolTip="Black text">
+                        <Ellipse Width="14" Height="14" Fill="#111827" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetTextColorCommand}"
+                            CommandParameter="#DC2626"
+                            Padding="4"
+                            ToolTip="Red text">
+                        <Ellipse Width="14" Height="14" Fill="#DC2626" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetTextColorCommand}"
+                            CommandParameter="#2563EB"
+                            Padding="4"
+                            ToolTip="Blue text">
+                        <Ellipse Width="14" Height="14" Fill="#2563EB" />
+                    </Button>
+
+                    <ComboBox ItemsSource="{Binding AvailableFontSizes}"
+                              SelectedItem="{Binding ActiveFontSize, Mode=TwoWay}"
+                              Width="62"
+                              Margin="6,0,0,0"
+                              FontSize="12"
+                              VerticalContentAlignment="Center"
+                              ToolTip="Text font size (points)">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat={}{0:0} pt}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+
+                    <!-- Highlight Color -->
+                    <TextBlock Text="Highlight:"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0" />
+
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetHighlightColorCommand}"
+                            CommandParameter="#FACC15"
+                            Padding="4"
+                            ToolTip="Yellow highlight">
+                        <Ellipse Width="14" Height="14" Fill="#FACC15" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetHighlightColorCommand}"
+                            CommandParameter="#4ADE80"
+                            Padding="4"
+                            ToolTip="Green highlight">
+                        <Ellipse Width="14" Height="14" Fill="#4ADE80" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetHighlightColorCommand}"
+                            CommandParameter="#38BDF8"
+                            Padding="4"
+                            ToolTip="Blue highlight">
+                        <Ellipse Width="14" Height="14" Fill="#38BDF8" />
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding SetHighlightColorCommand}"
+                            CommandParameter="#F472B6"
+                            Padding="4"
+                            ToolTip="Pink highlight">
+                        <Ellipse Width="14" Height="14" Fill="#F472B6" />
+                    </Button>
+
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+
+                    <Button Style="{StaticResource DangerToolbarButtonStyle}"
+                            Command="{Binding DeleteSelectedAnnotationCommand}"
+                            Padding="9,5"
+                            ToolTip="Delete selected annotation (Delete)">
+                        <TextBlock Text="Delete Selected" />
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <!-- Main Workspace -->
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="2">
             <!-- Studio Welcome Workspace -->
             <Grid Visibility="{Binding HasDocument, Converter={StaticResource InverseBoolToVis}}"
                   Background="{DynamicResource AppBackgroundBrush}">
@@ -753,9 +933,185 @@
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.22" Color="#000000" />
                             </Border.Effect>
-                            <Image Source="{Binding CurrentPageImage}"
-                                   Stretch="Fill"
-                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <Grid>
+                                <Image Source="{Binding CurrentPageImage}"
+                                       Stretch="Fill"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                <!-- Interactive Normalized Annotation Canvas -->
+                                <ItemsControl x:Name="AnnotationItemsControl"
+                                              ItemsSource="{Binding ActivePageAnnotations}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <Canvas x:Name="AnnotationCanvas"
+                                                    Background="Transparent"
+                                                    ClipToBounds="True"
+                                                    Loaded="AnnotationCanvas_Loaded"
+                                                    MouseLeftButtonDown="AnnotationCanvas_MouseLeftButtonDown"
+                                                    MouseMove="AnnotationCanvas_MouseMove"
+                                                    MouseLeftButtonUp="AnnotationCanvas_MouseLeftButtonUp">
+                                                <Canvas.Style>
+                                                    <Style TargetType="Canvas">
+                                                        <Setter Property="Cursor" Value="Arrow" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAddTextTool}" Value="True">
+                                                                <Setter Property="Cursor" Value="IBeam" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsHighlightTool}" Value="True">
+                                                                <Setter Property="Cursor" Value="Cross" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Canvas.Style>
+                                            </Canvas>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="ContentPresenter">
+                                            <Setter Property="Canvas.Left">
+                                                <Setter.Value>
+                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                        <Binding Path="NormalizedX" />
+                                                        <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                    </MultiBinding>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Setter Property="Canvas.Top">
+                                                <Setter.Value>
+                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                        <Binding Path="NormalizedY" />
+                                                        <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                    </MultiBinding>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
+
+                                    <ItemsControl.Resources>
+                                        <!-- Highlight Overlay Template -->
+                                        <DataTemplate DataType="{x:Type models:HighlightAnnotationItem}">
+                                            <Border Cursor="SizeAll"
+                                                    MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
+                                                    MouseMove="AnnotationItem_MouseMove"
+                                                    MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
+                                                <Border.Width>
+                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                        <Binding Path="NormalizedWidth" />
+                                                        <Binding Path="DataContext.DisplayedPageWidth" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                    </MultiBinding>
+                                                </Border.Width>
+                                                <Border.Height>
+                                                    <MultiBinding Converter="{StaticResource NormalizedToPixelConverter}">
+                                                        <Binding Path="NormalizedHeight" />
+                                                        <Binding Path="DataContext.DisplayedPageHeight" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                    </MultiBinding>
+                                                </Border.Height>
+                                                <Border.Background>
+                                                    <Binding Path="Color"
+                                                             Converter="{StaticResource ColorToBrushConverter}"
+                                                             ConverterParameter="0.38" />
+                                                </Border.Background>
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderThickness" Value="0" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="BorderThickness" Value="1.5" />
+                                                                <Setter Property="BorderBrush" Value="#2563EB" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                            </Border>
+                                        </DataTemplate>
+
+                                        <!-- Text Overlay Template -->
+                                        <DataTemplate DataType="{x:Type models:TextAnnotationItem}">
+                                            <Border Margin="-5,-3"
+                                                    Padding="4,2"
+                                                    CornerRadius="4"
+                                                    MouseLeftButtonDown="AnnotationItem_MouseLeftButtonDown"
+                                                    MouseMove="AnnotationItem_MouseMove"
+                                                    MouseLeftButtonUp="AnnotationItem_MouseLeftButtonUp">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Cursor" Value="SizeAll" />
+                                                        <Setter Property="BorderThickness" Value="1" />
+                                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                                        <Setter Property="Background" Value="Transparent" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="#2563EB" />
+                                                                <Setter Property="Background" Value="#142563EB" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+
+                                                <Grid>
+                                                    <TextBlock FontFamily="Arial"
+                                                               TextWrapping="NoWrap"
+                                                               Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}}"
+                                                               Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}">
+                                                        <TextBlock.FontSize>
+                                                            <MultiBinding Converter="{StaticResource PointsToScreenFontSizeConverter}">
+                                                                <Binding Path="FontSizePoints" />
+                                                                <Binding Path="DataContext.ZoomFactor" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                            </MultiBinding>
+                                                        </TextBlock.FontSize>
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="{Binding Text}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Text}" Value="">
+                                                                        <Setter Property="Text" Value="[Double-click to edit]" />
+                                                                        <Setter Property="Opacity" Value="0.55" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+
+                                                    <TextBox FontFamily="Arial"
+                                                             AcceptsReturn="True"
+                                                             MinWidth="96"
+                                                             Padding="2,0"
+                                                             Background="#F2FFFFFF"
+                                                             BorderBrush="#2563EB"
+                                                             BorderThickness="1"
+                                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                             Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}}"
+                                                             Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
+                                                             IsVisibleChanged="AnnotationTextBox_IsVisibleChanged"
+                                                             Loaded="AnnotationTextBox_Loaded"
+                                                             LostKeyboardFocus="AnnotationTextBox_LostKeyboardFocus">
+                                                        <TextBox.FontSize>
+                                                            <MultiBinding Converter="{StaticResource PointsToScreenFontSizeConverter}">
+                                                                <Binding Path="FontSizePoints" />
+                                                                <Binding Path="DataContext.ZoomFactor" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                            </MultiBinding>
+                                                        </TextBox.FontSize>
+                                                    </TextBox>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.Resources>
+                                </ItemsControl>
+
+                                <!-- Live Highlight Drag Preview -->
+                                <Canvas x:Name="HighlightPreviewCanvas"
+                                        IsHitTestVisible="False"
+                                        ClipToBounds="True">
+                                    <Rectangle x:Name="HighlightPreviewRect"
+                                               Visibility="Collapsed"
+                                               Stroke="#D97706"
+                                               StrokeThickness="1.5"
+                                               StrokeDashArray="4 2"
+                                               RadiusX="2"
+                                               RadiusY="2" />
+                                </Canvas>
+                            </Grid>
                         </Border>
                     </Grid>
                 </ScrollViewer>
@@ -782,7 +1138,7 @@
         </Grid>
 
         <!-- Bottom Status Bar -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="3"
                 Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,1,0,0"

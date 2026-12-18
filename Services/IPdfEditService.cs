@@ -1,7 +1,9 @@
+using PDFDock.Models;
+
 namespace PDFDock.Services;
 
 /// <summary>
-/// Manages session working copies, PDFsharp page editing, and atomic temp-file-first saves.
+/// Manages session working copies, PDFsharp page editing, annotation flattening, and atomic temp-file-first saves.
 /// </summary>
 public interface IPdfEditService : IDisposable
 {
@@ -31,7 +33,12 @@ public interface IPdfEditService : IDisposable
     Task<int> MergePdfAsync(string workingFilePath, string fileToAppendPath, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Safely writes the working PDF to a temporary file first, flushes to disk, and replaces the target only on success.
+    /// Safely writes the working PDF (flattening any pending annotations onto pages) to a temporary file first,
+    /// flushes to disk, replaces the target only on success, and updates the working copy on success.
     /// </summary>
-    Task SaveAtomicAsync(string workingFilePath, string destinationPath, CancellationToken cancellationToken = default);
+    Task SaveAtomicAsync(
+        string workingFilePath,
+        string destinationPath,
+        IReadOnlyList<PdfAnnotationItem>? annotationsToFlatten = null,
+        CancellationToken cancellationToken = default);
 }

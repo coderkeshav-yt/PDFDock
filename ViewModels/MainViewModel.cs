@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -28,23 +29,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly IPdfRenderService _renderService;
     private readonly IPdfEditService _editService;
     private readonly IDialogService _dialogService;
+    private readonly IUndoRedoService _undoRedoService;
 
+    private readonly List<PdfAnnotationItem> _allAnnotations = [];
     private PdfDocumentState? _document;
     private CancellationTokenSource? _pageRenderCts;
     private CancellationTokenSource? _thumbnailBatchCts;
     private double _viewportWidth = 800;
     private double _displayDpiScale = 1.0;
     private bool _suppressThumbnailSelectionNavigation;
+    private bool _suppressFontSizeUndo;
+    private int _cleanUndoCount;
     private bool _disposed;
 
     public MainViewModel(
         IPdfRenderService renderService,
         IPdfEditService editService,
-        IDialogService dialogService)
+        IDialogService dialogService,
+        IUndoRedoService undoRedoService)
     {
         _renderService = renderService;
         _editService = editService;
         _dialogService = dialogService;
+        _undoRedoService = undoRedoService;
+        _undoRedoService.StateChanged += OnUndoRedoStateChanged;
         LoadRecentFiles();
     }
 
@@ -53,6 +61,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<PageThumbnailItem> Thumbnails { get; } = [];
     public ObservableCollection<RecentFileItem> RecentFiles { get; } = [];
+    public ObservableCollection<PdfAnnotationItem> ActivePageAnnotations { get; } = [];
+
+    public IReadOnlyList<double> AvailableFontSizes { get; } = [10, 12, 14, 18, 24, 32];
 
     public bool HasRecentFiles => RecentFiles.Count > 0;
 
@@ -72,6 +83,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RotateRightCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCurrentPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(MergePdfCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SetToolCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedAnnotationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     private bool _hasDocument;
 
     [ObservableProperty]
@@ -87,6 +102,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RotateRightCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCurrentPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(MergePdfCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedAnnotationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -130,6 +148,40 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isDarkTheme;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSelectTool))]
+    [NotifyPropertyChangedFor(nameof(IsAddTextTool))]
+    [NotifyPropertyChangedFor(nameof(IsHighlightTool))]
+    private EditorTool _activeTool = EditorTool.Select;
+
+    [ObservableProperty]
+    private Color _activeTextColor = Color.FromRgb(17, 24, 39);
+
+    [ObservableProperty]
+    private Color _activeHighlightColor = Color.FromRgb(250, 204, 21);
+
+    [ObservableProperty]
+    private double _activeFontSize = 14;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedAnnotationCommand))]
+    private PdfAnnotationItem? _selectedAnnotation;
+
+    public bool IsSelectTool => ActiveTool == EditorTool.Select;
+    public bool IsAddTextTool => ActiveTool == EditorTool.AddText;
+    public bool IsHighlightTool => ActiveTool == EditorTool.Highlight;
+
+    public bool CanUndo => HasDocument && !IsBusy && _undoRedoService.CanUndo;
+    public bool CanRedo => HasDocument && !IsBusy && _undoRedoService.CanRedo;
+
+    public string UndoTooltip => _undoRedoService.NextUndoDescription is { } desc
+        ? $"Undo {desc} (Ctrl+Z)"
+        : "Undo (Ctrl+Z)";
+
+    public string RedoTooltip => _undoRedoService.NextRedoDescription is { } desc
+        ? $"Redo {desc} (Ctrl+Y)"
+        : "Redo (Ctrl+Y)";
+
     public int CurrentPageNumber => HasDocument ? CurrentPageIndex + 1 : 0;
 
     public string PageIndicatorText => HasDocument
@@ -168,6 +220,72 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnIsDarkThemeChanged(bool value)
     {
         ThemeChanged?.Invoke(value);
+    }
+
+    partial void OnActiveFontSizeChanged(double value)
+    {
+        if (_suppressFontSizeUndo || SelectedAnnotation is not TextAnnotationItem textItem)
+        {
+            return;
+        }
+
+        double clamped = Math.Clamp(value, 8, 96);
+        if (Math.Abs(textItem.FontSizePoints - clamped) < 0.01)
+        {
+            return;
+        }
+
+        double oldSize = textItem.FontSizePoints;
+        var action = new DelegateUndoableAction(
+            "Change Font Size",
+            () =>
+            {
+                textItem.FontSizePoints = clamped;
+                SyncFontSizeFromSelection(textItem);
+                return Task.CompletedTask;
+            },
+            () =>
+            {
+                textItem.FontSizePoints = oldSize;
+                SyncFontSizeFromSelection(textItem);
+                return Task.CompletedTask;
+            });
+
+        _ = _undoRedoService.ExecuteAsync(action);
+    }
+
+    partial void OnSelectedAnnotationChanged(PdfAnnotationItem? oldValue, PdfAnnotationItem? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.IsSelected = false;
+            if (oldValue is TextAnnotationItem oldText)
+            {
+                oldText.IsEditing = false;
+            }
+        }
+
+        if (newValue is not null)
+        {
+            newValue.IsSelected = true;
+            if (newValue is TextAnnotationItem newText)
+            {
+                _suppressFontSizeUndo = true;
+                try
+                {
+                    ActiveFontSize = newText.FontSizePoints;
+                    ActiveTextColor = newText.Color;
+                }
+                finally
+                {
+                    _suppressFontSizeUndo = false;
+                }
+            }
+            else if (newValue is HighlightAnnotationItem newHighlight)
+            {
+                ActiveHighlightColor = newHighlight.Color;
+            }
+        }
     }
 
     public void UpdateViewportMetrics(double viewportWidth, double displayDpiScale)
@@ -251,6 +369,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             JumpToPageText = "1";
             IsFitToWidth = true;
 
+            ResetAnnotationsAndHistory(markDirtyWithoutUndo: true);
             RebuildThumbnailPlaceholders(sizes.Count);
             ApplyFitToWidthZoom();
             UpdateDisplayedPageDimensions();
@@ -335,6 +454,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             JumpToPageText = "1";
             IsFitToWidth = true;
 
+            ResetAnnotationsAndHistory(markDirtyWithoutUndo: false);
             RebuildThumbnailPlaceholders(sizes.Count);
             ApplyFitToWidthZoom();
             UpdateDisplayedPageDimensions();
@@ -408,13 +528,43 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            await _editService.SaveAtomicAsync(_document.WorkingFilePath, destinationPath);
+            List<PdfAnnotationItem> annotationsSnapshot = _allAnnotations.ToList();
+            List<int> affectedPages = annotationsSnapshot.Select(a => a.PageIndex).Distinct().ToList();
+
+            await _editService.SaveAtomicAsync(_document.WorkingFilePath, destinationPath, annotationsSnapshot);
             _document.OriginalFilePath = destinationPath;
             _document.HasUnsavedChanges = false;
+
+            if (annotationsSnapshot.Count > 0)
+            {
+                _allAnnotations.Clear();
+                ActivePageAnnotations.Clear();
+                SelectedAnnotation = null;
+                _undoRedoService.Clear();
+                _renderService.ClearCache();
+
+                foreach (int pageIdx in affectedPages)
+                {
+                    if (pageIdx >= 0 && pageIdx < Thumbnails.Count)
+                    {
+                        Thumbnails[pageIdx].Thumbnail = null;
+                    }
+                }
+
+                await RenderCurrentPageAsync();
+                if (CurrentPageIndex >= 0 && CurrentPageIndex < Thumbnails.Count)
+                {
+                    await EnsureThumbnailLoadedAsync(Thumbnails[CurrentPageIndex]);
+                }
+            }
+
+            _cleanUndoCount = _undoRedoService.UndoCount;
             HasUnsavedChanges = false;
             OnPropertyChanged(nameof(WindowTitle));
             RecordRecentFile(destinationPath);
-            StatusMessage = $"Saved to {destinationPath}";
+            StatusMessage = annotationsSnapshot.Count > 0
+                ? $"Flattened {annotationsSnapshot.Count} annotation(s) and saved to {destinationPath}"
+                : $"Saved to {destinationPath}";
             return true;
         }
         catch (Exception ex)
@@ -480,8 +630,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         int targetIndex = Math.Clamp(pageIndex, 0, PageCount - 1);
+        SelectedAnnotation = null;
         CurrentPageIndex = targetIndex;
         JumpToPageText = (targetIndex + 1).ToString();
+
+        RefreshActivePageAnnotations();
 
         if (IsFitToWidth)
         {
@@ -563,6 +716,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         int pageIndex = CurrentPageIndex;
+        string label = deltaDegrees > 0 ? "Rotate 90° Right" : "Rotate 90° Left";
+
+        var action = new DelegateUndoableAction(
+            label,
+            () => ApplyPageRotationCoreAsync(pageIndex, deltaDegrees),
+            () => ApplyPageRotationCoreAsync(pageIndex, -deltaDegrees));
+
+        await _undoRedoService.ExecuteAsync(action);
+    }
+
+    private async Task ApplyPageRotationCoreAsync(int pageIndex, int deltaDegrees)
+    {
+        if (_document is null)
+        {
+            return;
+        }
+
         CancelPendingRenders();
         IsBusy = true;
         StatusMessage = $"Rotating page {pageIndex + 1}...";
@@ -577,10 +747,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _document.HasUnsavedChanges = true;
             HasUnsavedChanges = true;
 
+            TransformPageAnnotationsOnRotate(pageIndex, deltaDegrees);
+
             if (pageIndex >= 0 && pageIndex < Thumbnails.Count)
             {
                 Thumbnails[pageIndex].Thumbnail = null;
             }
+
+            if (CurrentPageIndex != pageIndex)
+            {
+                CurrentPageIndex = pageIndex;
+                JumpToPageText = (pageIndex + 1).ToString();
+                SyncThumbnailSelection(pageIndex);
+                ScrollThumbnailIntoViewRequested?.Invoke(pageIndex);
+            }
+
+            RefreshActivePageAnnotations();
 
             if (IsFitToWidth)
             {
@@ -591,16 +773,55 @@ public partial class MainViewModel : ObservableObject, IDisposable
             StatusMessage = $"Rotated page {pageIndex + 1} ({(deltaDegrees > 0 ? "90° Right" : "90° Left")}).";
 
             await RenderCurrentPageAsync();
-            await EnsureThumbnailLoadedAsync(Thumbnails[pageIndex]);
+            if (pageIndex >= 0 && pageIndex < Thumbnails.Count)
+            {
+                await EnsureThumbnailLoadedAsync(Thumbnails[pageIndex]);
+            }
         }
         catch (Exception ex)
         {
             StatusMessage = "Rotate failed.";
             _dialogService.ShowError($"Could not rotate page:\n{ex.Message}");
+            throw;
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private void TransformPageAnnotationsOnRotate(int pageIndex, int deltaDegrees)
+    {
+        int normalizedSteps = (((deltaDegrees % 360) + 360) % 360) / 90;
+        if (normalizedSteps == 0)
+        {
+            return;
+        }
+
+        foreach (PdfAnnotationItem item in _allAnnotations.Where(a => a.PageIndex == pageIndex))
+        {
+            for (int s = 0; s < normalizedSteps; s++)
+            {
+                if (item is HighlightAnnotationItem h)
+                {
+                    double oldX = h.NormalizedX;
+                    double oldY = h.NormalizedY;
+                    double oldW = h.NormalizedWidth;
+                    double oldH = h.NormalizedHeight;
+
+                    h.NormalizedX = Math.Clamp(1.0 - (oldY + oldH), 0.0, 1.0);
+                    h.NormalizedY = Math.Clamp(oldX, 0.0, 1.0);
+                    h.NormalizedWidth = oldH;
+                    h.NormalizedHeight = oldW;
+                }
+                else
+                {
+                    double oldX = item.NormalizedX;
+                    double oldY = item.NormalizedY;
+                    item.NormalizedX = Math.Clamp(1.0 - oldY, 0.0, 0.98);
+                    item.NormalizedY = Math.Clamp(oldX, 0.0, 0.98);
+                }
+            }
         }
     }
 
@@ -645,10 +866,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
             HasUnsavedChanges = true;
             PageCount = sizes.Count;
 
+            _allAnnotations.RemoveAll(a => a.PageIndex == pageToDelete);
+            foreach (PdfAnnotationItem item in _allAnnotations.Where(a => a.PageIndex > pageToDelete))
+            {
+                item.PageIndex--;
+            }
+
+            SelectedAnnotation = null;
+            _undoRedoService.Clear();
+            _cleanUndoCount = -1;
+
             int nextIndex = Math.Clamp(pageToDelete, 0, PageCount - 1);
             CurrentPageIndex = nextIndex;
             JumpToPageText = (nextIndex + 1).ToString();
 
+            RefreshActivePageAnnotations();
             RebuildThumbnailPlaceholders(PageCount);
 
             if (IsFitToWidth)
@@ -708,6 +940,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _document.PageCount = sizes.Count;
             _document.HasUnsavedChanges = true;
 
+            _cleanUndoCount = -1;
             HasUnsavedChanges = true;
             PageCount = sizes.Count;
 
@@ -736,6 +969,344 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ToggleTheme()
     {
         IsDarkTheme = !IsDarkTheme;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasDocument))]
+    private void SetTool(EditorTool tool)
+    {
+        ActiveTool = tool;
+        if (tool != EditorTool.Select)
+        {
+            SelectedAnnotation = null;
+        }
+
+        StatusMessage = tool switch
+        {
+            EditorTool.AddText => "Click anywhere on the page to place a text box.",
+            EditorTool.Highlight => "Click and drag on the page to draw a highlight.",
+            _ => "Select annotations to move, double-click text to edit, or press Delete to remove."
+        };
+    }
+
+    [RelayCommand]
+    private async Task SetTextColorAsync(string hexColor)
+    {
+        Color color = ParseColor(hexColor, Color.FromRgb(17, 24, 39));
+        ActiveTextColor = color;
+
+        if (SelectedAnnotation is TextAnnotationItem textItem && textItem.Color != color)
+        {
+            Color oldColor = textItem.Color;
+            var action = new DelegateUndoableAction(
+                "Change Text Color",
+                () => { textItem.Color = color; return Task.CompletedTask; },
+                () => { textItem.Color = oldColor; return Task.CompletedTask; });
+            await _undoRedoService.ExecuteAsync(action);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SetHighlightColorAsync(string hexColor)
+    {
+        Color color = ParseColor(hexColor, Color.FromRgb(250, 204, 21));
+        ActiveHighlightColor = color;
+
+        if (SelectedAnnotation is HighlightAnnotationItem highlightItem && highlightItem.Color != color)
+        {
+            Color oldColor = highlightItem.Color;
+            var action = new DelegateUndoableAction(
+                "Change Highlight Color",
+                () => { highlightItem.Color = color; return Task.CompletedTask; },
+                () => { highlightItem.Color = oldColor; return Task.CompletedTask; });
+            await _undoRedoService.ExecuteAsync(action);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private async Task UndoAsync()
+    {
+        if (!CanUndo)
+        {
+            return;
+        }
+
+        try
+        {
+            await _undoRedoService.UndoAsync();
+        }
+        catch (Exception ex)
+        {
+            _dialogService.ShowError($"Undo failed:\n{ex.Message}");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private async Task RedoAsync()
+    {
+        if (!CanRedo)
+        {
+            return;
+        }
+
+        try
+        {
+            await _undoRedoService.RedoAsync();
+        }
+        catch (Exception ex)
+        {
+            _dialogService.ShowError($"Redo failed:\n{ex.Message}");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDeleteSelectedAnnotation))]
+    private async Task DeleteSelectedAnnotationAsync()
+    {
+        if (SelectedAnnotation is null || IsBusy)
+        {
+            return;
+        }
+
+        PdfAnnotationItem target = SelectedAnnotation;
+        var action = new DelegateUndoableAction(
+            target is TextAnnotationItem ? "Delete Text" : "Delete Highlight",
+            async () =>
+            {
+                _allAnnotations.Remove(target);
+                if (ReferenceEquals(SelectedAnnotation, target))
+                {
+                    SelectedAnnotation = null;
+                }
+                await EnsureOnAnnotationPageAsync(target.PageIndex);
+                RefreshActivePageAnnotations();
+            },
+            async () =>
+            {
+                if (!_allAnnotations.Contains(target))
+                {
+                    _allAnnotations.Add(target);
+                }
+                await EnsureOnAnnotationPageAsync(target.PageIndex);
+                RefreshActivePageAnnotations();
+                SelectedAnnotation = target;
+            });
+
+        await _undoRedoService.ExecuteAsync(action);
+        StatusMessage = "Deleted annotation (Ctrl+Z to undo).";
+    }
+
+    private bool CanDeleteSelectedAnnotation() => HasDocument && !IsBusy && SelectedAnnotation is not null;
+
+    public async Task<TextAnnotationItem> CreateTextAnnotationAsync(double normalizedX, double normalizedY)
+    {
+        var item = new TextAnnotationItem(
+            CurrentPageIndex,
+            Math.Clamp(normalizedX, 0.0, 0.95),
+            Math.Clamp(normalizedY, 0.0, 0.95),
+            string.Empty,
+            ActiveFontSize,
+            ActiveTextColor)
+        {
+            IsEditing = true
+        };
+
+        var action = new DelegateUndoableAction(
+            "Add Text",
+            async () =>
+            {
+                if (!_allAnnotations.Contains(item))
+                {
+                    _allAnnotations.Add(item);
+                }
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+                RefreshActivePageAnnotations();
+                SelectedAnnotation = item;
+            },
+            async () =>
+            {
+                _allAnnotations.Remove(item);
+                if (ReferenceEquals(SelectedAnnotation, item))
+                {
+                    SelectedAnnotation = null;
+                }
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+                RefreshActivePageAnnotations();
+            });
+
+        await _undoRedoService.ExecuteAsync(action);
+        ActiveTool = EditorTool.Select;
+        StatusMessage = "Type text, then click outside or press Esc to finish.";
+        return item;
+    }
+
+    public async Task<HighlightAnnotationItem> CreateHighlightAnnotationAsync(
+        double normalizedX,
+        double normalizedY,
+        double normalizedWidth,
+        double normalizedHeight)
+    {
+        var item = new HighlightAnnotationItem(
+            CurrentPageIndex,
+            Math.Clamp(normalizedX, 0.0, 1.0),
+            Math.Clamp(normalizedY, 0.0, 1.0),
+            Math.Clamp(normalizedWidth, 0.005, 1.0),
+            Math.Clamp(normalizedHeight, 0.005, 1.0),
+            ActiveHighlightColor);
+
+        var action = new DelegateUndoableAction(
+            "Add Highlight",
+            async () =>
+            {
+                if (!_allAnnotations.Contains(item))
+                {
+                    _allAnnotations.Add(item);
+                }
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+                RefreshActivePageAnnotations();
+                SelectedAnnotation = item;
+            },
+            async () =>
+            {
+                _allAnnotations.Remove(item);
+                if (ReferenceEquals(SelectedAnnotation, item))
+                {
+                    SelectedAnnotation = null;
+                }
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+                RefreshActivePageAnnotations();
+            });
+
+        await _undoRedoService.ExecuteAsync(action);
+        StatusMessage = "Added highlight (Ctrl+Z to undo).";
+        return item;
+    }
+
+    public void CommitAnnotationMove(PdfAnnotationItem item, double oldX, double oldY, double newX, double newY)
+    {
+        if (Math.Abs(newX - oldX) < 0.0005 && Math.Abs(newY - oldY) < 0.0005)
+        {
+            return;
+        }
+
+        string label = item is TextAnnotationItem ? "Move Text" : "Move Highlight";
+        var action = new DelegateUndoableAction(
+            label,
+            async () =>
+            {
+                item.NormalizedX = newX;
+                item.NormalizedY = newY;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+            },
+            async () =>
+            {
+                item.NormalizedX = oldX;
+                item.NormalizedY = oldY;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+            });
+
+        _undoRedoService.PushExecuted(action);
+    }
+
+    public void CommitTextEdit(TextAnnotationItem item, string oldText, string newText)
+    {
+        if (string.Equals(oldText, newText, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var action = new DelegateUndoableAction(
+            "Edit Text",
+            async () =>
+            {
+                item.Text = newText;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+            },
+            async () =>
+            {
+                item.Text = oldText;
+                await EnsureOnAnnotationPageAsync(item.PageIndex);
+            });
+
+        _undoRedoService.PushExecuted(action);
+    }
+
+    public void SelectAnnotation(PdfAnnotationItem? item)
+    {
+        SelectedAnnotation = item;
+    }
+
+    private async Task EnsureOnAnnotationPageAsync(int pageIndex)
+    {
+        if (HasDocument && pageIndex >= 0 && pageIndex < PageCount && CurrentPageIndex != pageIndex)
+        {
+            await NavigateToPageAsync(pageIndex);
+        }
+    }
+
+    private void RefreshActivePageAnnotations()
+    {
+        ActivePageAnnotations.Clear();
+        foreach (PdfAnnotationItem item in _allAnnotations.Where(a => a.PageIndex == CurrentPageIndex))
+        {
+            ActivePageAnnotations.Add(item);
+        }
+    }
+
+    private void ResetAnnotationsAndHistory(bool markDirtyWithoutUndo)
+    {
+        _allAnnotations.Clear();
+        ActivePageAnnotations.Clear();
+        SelectedAnnotation = null;
+        ActiveTool = EditorTool.Select;
+        _undoRedoService.Clear();
+        _cleanUndoCount = markDirtyWithoutUndo ? -1 : 0;
+    }
+
+    private void SyncFontSizeFromSelection(TextAnnotationItem textItem)
+    {
+        if (!ReferenceEquals(SelectedAnnotation, textItem))
+        {
+            return;
+        }
+
+        _suppressFontSizeUndo = true;
+        try
+        {
+            ActiveFontSize = textItem.FontSizePoints;
+        }
+        finally
+        {
+            _suppressFontSizeUndo = false;
+        }
+    }
+
+    private void OnUndoRedoStateChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        OnPropertyChanged(nameof(UndoTooltip));
+        OnPropertyChanged(nameof(RedoTooltip));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+
+        bool dirty = _cleanUndoCount < 0 || _undoRedoService.UndoCount != _cleanUndoCount;
+        if (_document is not null)
+        {
+            _document.HasUnsavedChanges = dirty;
+        }
+
+        HasUnsavedChanges = dirty;
+    }
+
+    private static Color ParseColor(string hexColor, Color fallback)
+    {
+        try
+        {
+            return (Color)ColorConverter.ConvertFromString(hexColor);
+        }
+        catch
+        {
+            return fallback;
+        }
     }
 
     public async Task<bool> ConfirmCanDiscardOrSaveAsync()
@@ -1107,11 +1678,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _undoRedoService.StateChanged -= OnUndoRedoStateChanged;
         CancelPendingRenders();
         CurrentPageImage = null;
+        ActivePageAnnotations.Clear();
+        _allAnnotations.Clear();
         Thumbnails.Clear();
         _renderService.ClearCache();
         _editService.ReleaseWorkingCopy(_document?.WorkingFilePath);
         _document = null;
+    }
+
+    private sealed class DelegateUndoableAction(
+        string description,
+        Func<Task> executeAsync,
+        Func<Task> undoAsync) : IUndoableAction
+    {
+        public string Description => description;
+        public Task ExecuteAsync() => executeAsync();
+        public Task UndoAsync() => undoAsync();
     }
 }

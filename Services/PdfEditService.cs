@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
 using System.IO;
+using PDFDock.Models;
+using PdfSharp.Drawing;
+using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 
@@ -11,6 +14,11 @@ namespace PDFDock.Services;
 /// </summary>
 public sealed class PdfEditService : IPdfEditService
 {
+    static PdfEditService()
+    {
+        GlobalFontSettings.UseWindowsFontsUnderWindows = true;
+    }
+
     private readonly string _sessionDirectory;
     private readonly ConcurrentDictionary<string, byte> _trackedTempFiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _editLock = new(1, 1);
@@ -310,6 +318,7 @@ public sealed class PdfEditService : IPdfEditService
     public async Task SaveAtomicAsync(
         string workingFilePath,
         string destinationPath,
+        IReadOnlyList<PdfAnnotationItem>? annotationsToFlatten = null,
         CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
@@ -323,6 +332,7 @@ public sealed class PdfEditService : IPdfEditService
         string tempDestPath = Path.Combine(
             destinationDir,
             $".~pdfdock_{Guid.NewGuid():N}.tmp");
+        string? flattenedWorkingTemp = null;
 
         await _editLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -331,8 +341,16 @@ public sealed class PdfEditService : IPdfEditService
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                string sourceToCopy = workingFilePath;
+                if (annotationsToFlatten is { Count: > 0 })
+                {
+                    flattenedWorkingTemp = CreateSessionFilePath();
+                    FlattenAnnotationsToFile(workingFilePath, flattenedWorkingTemp, annotationsToFlatten);
+                    sourceToCopy = flattenedWorkingTemp;
+                }
+
                 using (var sourceStream = new FileStream(
-                    workingFilePath,
+                    sourceToCopy,
                     FileMode.Open,
                     FileAccess.Read,
                     FileShare.Read))
@@ -358,13 +376,119 @@ public sealed class PdfEditService : IPdfEditService
                 {
                     File.Move(tempDestPath, destinationPath, overwrite: false);
                 }
+
+                if (flattenedWorkingTemp is not null)
+                {
+                    File.Move(flattenedWorkingTemp, workingFilePath, overwrite: true);
+                    flattenedWorkingTemp = null;
+                }
             }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             TryDeleteFile(tempDestPath);
+            if (flattenedWorkingTemp is not null)
+            {
+                TryDeleteFile(flattenedWorkingTemp);
+            }
+
             _editLock.Release();
         }
+    }
+
+    private static void FlattenAnnotationsToFile(
+        string workingFilePath,
+        string outputTempPath,
+        IReadOnlyList<PdfAnnotationItem> annotations)
+    {
+        using var inputStream = new FileStream(
+            workingFilePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read);
+        using var document = PdfReader.Open(inputStream, PdfDocumentOpenMode.Modify);
+
+        foreach (IGrouping<int, PdfAnnotationItem> pageGroup in annotations.GroupBy(a => a.PageIndex))
+        {
+            int pageIndex = pageGroup.Key;
+            if (pageIndex < 0 || pageIndex >= document.PageCount)
+            {
+                continue;
+            }
+
+            PdfPage page = document.Pages[pageIndex];
+            double rawWidth = page.Width.Point;
+            double rawHeight = page.Height.Point;
+            int rotation = ((page.Rotate % 360) + 360) % 360;
+            bool isSwapped = rotation == 90 || rotation == 270;
+            double visualWidth = isSwapped ? rawHeight : rawWidth;
+            double visualHeight = isSwapped ? rawWidth : rawHeight;
+
+            using XGraphics gfx = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
+
+            switch (rotation)
+            {
+                case 90:
+                    gfx.TranslateTransform(0, rawHeight);
+                    gfx.RotateTransform(-90);
+                    break;
+                case 180:
+                    gfx.TranslateTransform(rawWidth, rawHeight);
+                    gfx.RotateTransform(180);
+                    break;
+                case 270:
+                    gfx.TranslateTransform(rawWidth, 0);
+                    gfx.RotateTransform(90);
+                    break;
+            }
+
+            foreach (HighlightAnnotationItem highlight in pageGroup.OfType<HighlightAnnotationItem>())
+            {
+                double x = highlight.NormalizedX * visualWidth;
+                double y = highlight.NormalizedY * visualHeight;
+                double w = highlight.NormalizedWidth * visualWidth;
+                double h = highlight.NormalizedHeight * visualHeight;
+
+                XColor fillColor = XColor.FromArgb(100, highlight.Color.R, highlight.Color.G, highlight.Color.B);
+                gfx.DrawRectangle(new XSolidBrush(fillColor), x, y, w, h);
+            }
+
+            foreach (TextAnnotationItem textItem in pageGroup.OfType<TextAnnotationItem>())
+            {
+                if (string.IsNullOrWhiteSpace(textItem.Text))
+                {
+                    continue;
+                }
+
+                double x = textItem.NormalizedX * visualWidth;
+                double y = textItem.NormalizedY * visualHeight;
+                double fontSize = Math.Clamp(textItem.FontSizePoints, 6, 96);
+
+                var font = new XFont("Arial", fontSize, XFontStyleEx.Regular);
+                var brush = new XSolidBrush(XColor.FromArgb(255, textItem.Color.R, textItem.Color.G, textItem.Color.B));
+
+                string[] lines = textItem.Text.Replace("\r\n", "\n").Split('\n');
+                double lineHeight = fontSize * 1.25;
+
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    gfx.DrawString(
+                        lines[i],
+                        font,
+                        brush,
+                        new XPoint(x, y + i * lineHeight),
+                        XStringFormats.TopLeft);
+                }
+            }
+        }
+
+        using var outputStream = new FileStream(
+            outputTempPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None);
+        document.Save(outputStream, closeStream: false);
+        outputStream.Flush(flushToDisk: true);
     }
 
     private static void CopyDocumentMetadata(PdfDocument source, PdfDocument target)

@@ -29,8 +29,9 @@ public partial class App : Application
         _renderService = new PdfRenderService();
         _editService = new PdfEditService();
         IDialogService dialogService = new WpfDialogService();
+        IUndoRedoService undoRedoService = new UndoRedoService();
 
-        _mainViewModel = new MainViewModel(_renderService, _editService, dialogService)
+        _mainViewModel = new MainViewModel(_renderService, _editService, dialogService, undoRedoService)
         {
             IsDarkTheme = systemDark
         };
