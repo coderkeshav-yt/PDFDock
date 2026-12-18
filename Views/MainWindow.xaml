@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:converters="clr-namespace:PDFDock.Views.Converters"
+        xmlns:controls="clr-namespace:PDFDock.Views.Controls"
         xmlns:models="clr-namespace:PDFDock.Models"
         mc:Ignorable="d"
         Title="{Binding WindowTitle}"
@@ -381,47 +382,13 @@
 
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
 
-                    <!-- Contextual Highlight Colors (only when Highlight is active or selected) -->
+                    <!-- Contextual Highlight Color Palette (only when Highlight is active or selected) -->
                     <StackPanel Orientation="Horizontal"
                                 Visibility="{Binding IsHighlightInspectorVisible, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Highlight:"
-                                   FontSize="11.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,6,0" />
-
-                        <Button Style="{StaticResource ToolbarButtonStyle}"
-                                Command="{Binding SetHighlightColorCommand}"
-                                CommandParameter="#FACC15"
-                                Focusable="False"
-                                Padding="4"
-                                ToolTip="Yellow highlight">
-                            <Ellipse Width="14" Height="14" Fill="#FACC15" />
-                        </Button>
-                        <Button Style="{StaticResource ToolbarButtonStyle}"
-                                Command="{Binding SetHighlightColorCommand}"
-                                CommandParameter="#4ADE80"
-                                Focusable="False"
-                                Padding="4"
-                                ToolTip="Green highlight">
-                            <Ellipse Width="14" Height="14" Fill="#4ADE80" />
-                        </Button>
-                        <Button Style="{StaticResource ToolbarButtonStyle}"
-                                Command="{Binding SetHighlightColorCommand}"
-                                CommandParameter="#38BDF8"
-                                Focusable="False"
-                                Padding="4"
-                                ToolTip="Blue highlight">
-                            <Ellipse Width="14" Height="14" Fill="#38BDF8" />
-                        </Button>
-                        <Button Style="{StaticResource ToolbarButtonStyle}"
-                                Command="{Binding SetHighlightColorCommand}"
-                                CommandParameter="#F472B6"
-                                Focusable="False"
-                                Padding="4"
-                                ToolTip="Pink highlight">
-                            <Ellipse Width="14" Height="14" Fill="#F472B6" />
-                        </Button>
+                        <controls:ColorPalettePicker IconMode="Highlight"
+                                                     SelectedColor="{Binding ActiveHighlightColor, Mode=TwoWay}"
+                                                     ColorPickedCommand="{Binding SetHighlightColorCommand}"
+                                                     ToolTipText="Highlight Color Palette" />
 
                         <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     </StackPanel>
@@ -1355,49 +1322,22 @@
 
                             <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
 
-                            <!-- Text Colors -->
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#111827" Focusable="False" Padding="3" ToolTip="Black">
-                                <Ellipse Width="13" Height="13" Fill="#111827" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#475569" Focusable="False" Padding="3" ToolTip="Slate Gray">
-                                <Ellipse Width="13" Height="13" Fill="#475569" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#DC2626" Focusable="False" Padding="3" ToolTip="Red">
-                                <Ellipse Width="13" Height="13" Fill="#DC2626" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#2563EB" Focusable="False" Padding="3" ToolTip="Blue">
-                                <Ellipse Width="13" Height="13" Fill="#2563EB" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#16A34A" Focusable="False" Padding="3" ToolTip="Green">
-                                <Ellipse Width="13" Height="13" Fill="#16A34A" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextColorCommand}" CommandParameter="#7C3AED" Focusable="False" Padding="3" ToolTip="Purple">
-                                <Ellipse Width="13" Height="13" Fill="#7C3AED" />
-                            </Button>
+                            <!-- Pro Text Color & Box Fill Palette Pickers -->
+                            <controls:ColorPalettePicker IconMode="Text"
+                                                         SelectedColor="{Binding ActiveTextColor, Mode=TwoWay}"
+                                                         ColorPickedCommand="{Binding SetTextColorCommand}"
+                                                         ToolTipText="Text Color Palette" />
+
+                            <controls:ColorPalettePicker IconMode="Fill"
+                                                         AllowTransparent="True"
+                                                         SelectedColor="{Binding ActiveTextBackgroundColor, Mode=TwoWay}"
+                                                         ColorPickedCommand="{Binding SetTextBackgroundColorCommand}"
+                                                         Margin="5,0,0,0"
+                                                         ToolTipText="Box Fill / Whiteout Palette" />
 
                             <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
 
-                            <!-- Box Background Fill (Transparent / Whiteout / Note) -->
-                            <TextBlock Text="Fill:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="Transparent" Focusable="False" Padding="3" ToolTip="Transparent background">
-                                <Grid Width="14" Height="14">
-                                    <Ellipse Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" />
-                                    <Line X1="3" Y1="11" X2="11" Y2="3" Stroke="#DC2626" StrokeThickness="1.3" />
-                                </Grid>
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="#FFFFFF" Focusable="False" Padding="3" ToolTip="White background (Whiteout + Type)">
-                                <Ellipse Width="13" Height="13" Fill="#FFFFFF" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1.2" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="#FEF9C3" Focusable="False" Padding="3" ToolTip="Yellow sticky fill">
-                                <Ellipse Width="13" Height="13" Fill="#FEF9C3" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
-                            </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SetTextBackgroundColorCommand}" CommandParameter="#DBEAFE" Focusable="False" Padding="3" ToolTip="Blue note fill">
-                                <Ellipse Width="13" Height="13" Fill="#DBEAFE" Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="1" />
-                            </Button>
-
-                            <Border Style="{StaticResource ToolbarSeparatorStyle}" Margin="7,0" />
-
-                            <!-- Opacity & Duplicate -->
+                            <!-- Opacity & Contextual Duplicate -->
                             <Button Style="{StaticResource ToolbarButtonStyle}"
                                     Command="{Binding CycleTextOpacityCommand}"
                                     Focusable="False"
@@ -1408,6 +1348,7 @@
 
                             <Button Style="{StaticResource ToolbarButtonStyle}"
                                     Command="{Binding DuplicateSelectedTextCommand}"
+                                    Visibility="{Binding HasSelectedTextAnnotation, Converter={StaticResource BoolToVis}}"
                                     Focusable="False"
                                     Padding="7,3"
                                     Margin="3,0,0,0"
