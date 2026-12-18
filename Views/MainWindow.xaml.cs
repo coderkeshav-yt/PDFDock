@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using PDFDock.Models;
 using PDFDock.ViewModels;
 
@@ -21,11 +22,34 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
+        Icon = CreateAppIcon();
         _viewModel = viewModel;
         DataContext = _viewModel;
 
         _viewModel.ScrollThumbnailIntoViewRequested += OnScrollThumbnailIntoViewRequested;
         Loaded += OnLoaded;
+    }
+
+    private static BitmapSource CreateAppIcon()
+    {
+        const int size = 64;
+        var visual = new DrawingVisual();
+        using (DrawingContext dc = visual.RenderOpen())
+        {
+            var bgBrush = new LinearGradientBrush(
+                Color.FromRgb(59, 130, 246),
+                Color.FromRgb(29, 78, 216),
+                45);
+            dc.DrawRoundedRectangle(bgBrush, null, new Rect(2, 2, 60, 60), 14, 14);
+
+            var docGeo = Geometry.Parse("M36,14 L22,14 C19.8,14 18,15.8 18,18 L18,46 C18,48.2 19.8,50 22,50 L42,50 C44.2,50 46,48.2 46,46 L46,24 Z M35,25 L35,16.5 L43.5,25 Z");
+            dc.DrawGeometry(Brushes.White, null, docGeo);
+        }
+
+        var rtb = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(visual);
+        rtb.Freeze();
+        return rtb;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,6 +18,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private const double MaxZoom = 4.0;
     private const double ZoomStep = 0.15;
     private const double PointsToDip = 96.0 / 72.0;
+    private const int MaxRecentFiles = 6;
+
+    private static readonly string RecentFilesStorePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "PDFDock",
+        "recent.json");
 
     private readonly IPdfRenderService _renderService;
     private readonly IPdfEditService _editService;
@@ -38,12 +45,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _renderService = renderService;
         _editService = editService;
         _dialogService = dialogService;
+        LoadRecentFiles();
     }
 
     public event Action<bool>? ThemeChanged;
     public event Action<int>? ScrollThumbnailIntoViewRequested;
 
     public ObservableCollection<PageThumbnailItem> Thumbnails { get; } = [];
+    public ObservableCollection<RecentFileItem> RecentFiles { get; } = [];
+
+    public bool HasRecentFiles => RecentFiles.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
@@ -248,6 +259,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             StatusMessage = $"Opened {_document.DisplayName} ({PageCount} {(PageCount == 1 ? "page" : "pages")})";
             OnPropertyChanged(nameof(WindowTitle));
+            RecordRecentFile(filePath);
 
             await RenderCurrentPageAsync();
             PreloadAdjacentThumbnails(0);
@@ -318,6 +330,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _document.HasUnsavedChanges = false;
             HasUnsavedChanges = false;
             OnPropertyChanged(nameof(WindowTitle));
+            RecordRecentFile(destinationPath);
             StatusMessage = $"Saved to {destinationPath}";
             return true;
         }
@@ -891,6 +904,116 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _thumbnailBatchCts?.Cancel();
         _thumbnailBatchCts?.Dispose();
         _thumbnailBatchCts = null;
+    }
+
+    [RelayCommand]
+    private async Task OpenRecentFileAsync(RecentFileItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        if (!File.Exists(item.FilePath))
+        {
+            RecentFiles.Remove(item);
+            SaveRecentFiles();
+            OnPropertyChanged(nameof(HasRecentFiles));
+            _dialogService.ShowError($"File no longer exists:\n{item.FilePath}");
+            return;
+        }
+
+        await OpenFileFromPathAsync(item.FilePath);
+    }
+
+    [RelayCommand]
+    private void ClearRecentFiles()
+    {
+        RecentFiles.Clear();
+        SaveRecentFiles();
+        OnPropertyChanged(nameof(HasRecentFiles));
+    }
+
+    private void LoadRecentFiles()
+    {
+        try
+        {
+            if (!File.Exists(RecentFilesStorePath))
+            {
+                return;
+            }
+
+            string json = File.ReadAllText(RecentFilesStorePath);
+            List<RecentFileItem>? items = JsonSerializer.Deserialize<List<RecentFileItem>>(json);
+            if (items is null)
+            {
+                return;
+            }
+
+            RecentFiles.Clear();
+            foreach (RecentFileItem entry in items.Where(i => File.Exists(i.FilePath)).Take(MaxRecentFiles))
+            {
+                RecentFiles.Add(entry);
+            }
+
+            OnPropertyChanged(nameof(HasRecentFiles));
+        }
+        catch
+        {
+            // Ignore malformed recent list.
+        }
+    }
+
+    private void RecordRecentFile(string filePath)
+    {
+        try
+        {
+            string fullPath = Path.GetFullPath(filePath);
+            RecentFileItem? existing = RecentFiles.FirstOrDefault(
+                r => string.Equals(r.FilePath, fullPath, StringComparison.OrdinalIgnoreCase));
+
+            if (existing is not null)
+            {
+                RecentFiles.Remove(existing);
+            }
+
+            RecentFiles.Insert(0, new RecentFileItem
+            {
+                FilePath = fullPath,
+                LastOpenedUtc = DateTime.UtcNow
+            });
+
+            while (RecentFiles.Count > MaxRecentFiles)
+            {
+                RecentFiles.RemoveAt(RecentFiles.Count - 1);
+            }
+
+            SaveRecentFiles();
+            OnPropertyChanged(nameof(HasRecentFiles));
+        }
+        catch
+        {
+            // Non-critical persistence.
+        }
+    }
+
+    private void SaveRecentFiles()
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(RecentFilesStorePath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string json = JsonSerializer.Serialize(RecentFiles.ToList());
+            File.WriteAllText(RecentFilesStorePath, json);
+        }
+        catch
+        {
+            // Non-critical persistence.
+        }
     }
 
     public void Dispose()

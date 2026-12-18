@@ -217,49 +217,330 @@
 
         <!-- Main Workspace -->
         <Grid Grid.Row="1">
-            <!-- Empty Welcome / Drop Zone -->
-            <Border Visibility="{Binding HasDocument, Converter={StaticResource InverseBoolToVis}}"
-                    Background="{DynamicResource CanvasBrush}">
-                <Border MaxWidth="460"
-                        Padding="40,36"
-                        CornerRadius="12"
-                        Background="{DynamicResource CardBrush}"
-                        BorderBrush="{DynamicResource BorderSubtleBrush}"
-                        BorderThickness="1"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center">
-                    <Border.Effect>
-                        <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.10" Color="#000000" />
-                    </Border.Effect>
-                    <StackPanel HorizontalAlignment="Center">
-                        <Border Width="64" Height="64" CornerRadius="16"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                HorizontalAlignment="Center"
-                                Margin="0,0,0,18">
-                            <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 Z M13,9 L13,3.5 L18.5,9 Z"
-                                  Fill="{DynamicResource AccentBrush}"
-                                  Width="30" Height="30" Stretch="Uniform"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock Text="PDFDock"
-                                   FontSize="22"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="Drag and drop a PDF file anywhere onto this window, or open a document from disk."
-                                   TextWrapping="Wrap"
-                                   TextAlignment="Center"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                   FontSize="13.5"
-                                   Margin="0,8,0,22" />
-                        <Button Style="{StaticResource AccentButtonStyle}"
-                                Command="{Binding OpenFileCommand}"
-                                Content="Open PDF File..."
-                                Padding="22,10"
-                                FontSize="13.5"
-                                HorizontalAlignment="Center" />
-                    </StackPanel>
+            <!-- Modern Welcome Hub -->
+            <Grid Visibility="{Binding HasDocument, Converter={StaticResource InverseBoolToVis}}"
+                  Background="{DynamicResource CanvasBrush}">
+                <!-- Subtle Ambient Glow -->
+                <Border IsHitTestVisible="False">
+                    <Border.Background>
+                        <RadialGradientBrush GradientOrigin="0.5,0.08" Center="0.5,0.08" RadiusX="0.65" RadiusY="0.55">
+                            <GradientStop Color="{DynamicResource HeroGlowColor}" Offset="0.0" />
+                            <GradientStop Color="#00000000" Offset="1.0" />
+                        </RadialGradientBrush>
+                    </Border.Background>
                 </Border>
-            </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <Grid MaxWidth="940"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Stretch"
+                          Margin="40,32">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Hero Header -->
+                        <DockPanel Grid.Row="0" Margin="0,0,0,26">
+                            <Button DockPanel.Dock="Right"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Command="{Binding OpenFileCommand}"
+                                    Padding="20,10"
+                                    FontSize="13.5"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M3,5 C3,3.895 3.895,3 5,3 L9.586,3 C10.116,3 10.625,3.211 11,3.586 L12.414,5 L19,5 C20.105,5 21,5.895 21,7 L21,18 C21,19.105 20.105,20 19,20 L5,20 C3.895,20 3,19.105 3,18 Z"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" />
+                                    <TextBlock Text="Browse PDF..." />
+                                </StackPanel>
+                            </Button>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Custom Layered Brand Emblem -->
+                                <Border Width="54" Height="54" CornerRadius="14" Margin="0,0,16,0">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#3B82F6" Offset="0" />
+                                            <GradientStop Color="#1D4ED8" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.30" Color="#1D4ED8" />
+                                    </Border.Effect>
+                                    <Grid>
+                                        <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 Z M13,9 L13,3.5 L18.5,9 Z"
+                                              Fill="#FFFFFF"
+                                              Width="24" Height="24" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="PDFDock"
+                                                   FontSize="26"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <Border Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="99"
+                                                Padding="9,2"
+                                                Margin="10,2,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="v1.0"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="Fast, private desktop PDF viewer &amp; editor — zero cloud uploads, zero file locks."
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Main Bento Row: Dropzone + Recent Files -->
+                        <Grid Grid.Row="1" Margin="0,0,0,18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.15*" />
+                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left: Interactive Dropzone Card -->
+                            <Border Grid.Column="0"
+                                    Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="18">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.10" Color="#000000" />
+                                </Border.Effect>
+                                <Button Style="{StaticResource DropzoneButtonStyle}"
+                                        Command="{Binding OpenFileCommand}"
+                                        MinHeight="240">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="58" Height="58" CornerRadius="29"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                HorizontalAlignment="Center"
+                                                Margin="0,0,0,16">
+                                            <Path Data="M12,3 L7,8 L10.5,8 L10.5,15 L13.5,15 L13.5,8 L17,8 Z M5,17 L5,19 L19,19 L19,17 L21,17 L21,19 C21,20.1 20.1,21 19,21 L5,21 C3.9,21 3,20.1 3,19 L3,17 Z"
+                                                  Fill="{DynamicResource AccentBrush}"
+                                                  Width="26" Height="26" Stretch="Uniform"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="Drop a PDF file anywhere"
+                                                   FontSize="16"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" />
+                                        <TextBlock Text="or click this area to choose a document from your PC"
+                                                   FontSize="12.5"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   Margin="0,6,0,16" />
+
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Border Style="{StaticResource ShortcutChipStyle}" Margin="0,0,8,0">
+                                                <TextBlock Text="Ctrl + O  Open"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </Border>
+                                            <Border Style="{StaticResource ShortcutChipStyle}">
+                                                <TextBlock Text=".PDF  Supported"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                            </Border>
+
+                            <!-- Right: Recent Documents Card -->
+                            <Border Grid.Column="2"
+                                    Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="20">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.10" Color="#000000" />
+                                </Border.Effect>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                        <Button DockPanel.Dock="Right"
+                                                Style="{StaticResource ToolbarButtonStyle}"
+                                                Command="{Binding ClearRecentFilesCommand}"
+                                                Visibility="{Binding HasRecentFiles, Converter={StaticResource BoolToVis}}"
+                                                Padding="8,3"
+                                                FontSize="11.5"
+                                                Content="Clear" />
+                                        <TextBlock Text="RECENT DOCUMENTS"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </DockPanel>
+
+                                    <!-- Recent List -->
+                                    <ItemsControl Grid.Row="1"
+                                                  ItemsSource="{Binding RecentFiles}"
+                                                  Visibility="{Binding HasRecentFiles, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type models:RecentFileItem}">
+                                                <Button Style="{StaticResource RecentItemButtonStyle}"
+                                                        Command="{Binding DataContext.OpenRecentFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Margin="0,2">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0"
+                                                                Width="32" Height="32" CornerRadius="7"
+                                                                Background="{DynamicResource AccentSoftBrush}"
+                                                                Margin="0,0,10,0">
+                                                            <Path Data="M14,2 L6,2 C4.9,2 4,2.9 4,4 L4,20 C4,21.1 4.9,22 6,22 L18,22 C19.1,22 20,21.1 20,20 L20,8 Z M13,9 L13,3.5 L18.5,9 Z"
+                                                                  Fill="{DynamicResource AccentBrush}"
+                                                                  Width="15" Height="15" Stretch="Uniform"
+                                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding FileName}"
+                                                                       FontSize="12.5"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding DirectoryPath}"
+                                                                       FontSize="11"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Empty Recent State -->
+                                    <StackPanel Grid.Row="1"
+                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Center"
+                                                Margin="12,24"
+                                                Visibility="{Binding HasRecentFiles, Converter={StaticResource InverseBoolToVis}}">
+                                        <Border Width="42" Height="42" CornerRadius="10"
+                                                Background="{DynamicResource CardElevatedBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                HorizontalAlignment="Center"
+                                                Margin="0,0,0,10">
+                                            <Path Data="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M12,20 C7.59,20 4,16.41 4,12 C4,7.59 7.59,4 12,4 C16.41,4 20,7.59 20,12 C20,16.41 16.41,20 12,20 Z M12.5,7 L11,7 L11,13 L16.25,16.15 L17,14.92 L12.5,12.25 Z"
+                                                  Fill="{DynamicResource TextSecondaryBrush}"
+                                                  Width="18" Height="18" Stretch="Uniform"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="No recent files yet"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" />
+                                        <TextBlock Text="Opened or saved PDFs will appear here for quick one-click reopening."
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextAlignment="Center"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- Bottom Capabilities & Shortcuts Strip -->
+                        <UniformGrid Grid.Row="2" Columns="4">
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="14,12"
+                                    Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="PDFium Rendering"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,3" />
+                                    <TextBlock Text="Crisp HiDPI zoom (Ctrl + Wheel), Fit Width &amp; lazy thumbnails."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="14,12"
+                                    Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="Page Editing"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,3" />
+                                    <TextBlock Text="Rotate 90° L/R, delete pages, and merge/append PDFs."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="14,12"
+                                    Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="Atomic Safe Save"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,3" />
+                                    <TextBlock Text="Writes to temp first so originals stay unlocked and safe."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="14,12">
+                                <StackPanel>
+                                    <TextBlock Text="Shortcuts"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,3" />
+                                    <TextBlock Text="Ctrl+O Open • Ctrl+S Save • Ctrl+0 Reset • PgUp/PgDn"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
 
             <!-- Document Viewer & Sidebar -->
             <Grid Visibility="{Binding HasDocument, Converter={StaticResource BoolToVis}}">
