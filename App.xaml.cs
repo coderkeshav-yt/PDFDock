@@ -15,47 +15,24 @@ public partial class App : Application
     private static readonly Uri LightThemeUri = new("Views/Themes/LightTheme.xaml", UriKind.Relative);
     private static readonly Uri DarkThemeUri = new("Views/Themes/DarkTheme.xaml", UriKind.Relative);
 
-    private IPdfRenderService? _renderService;
-    private IPdfEditService? _editService;
-    private MainViewModel? _mainViewModel;
-
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-
         bool systemDark = IsWindowsDarkModeEnabled();
         ApplyTheme(systemDark);
-
-        _renderService = new PdfRenderService();
-        _editService = new PdfEditService();
-        IDialogService dialogService = new WpfDialogService();
-        IUndoRedoService undoRedoService = new UndoRedoService();
-
-        _mainViewModel = new MainViewModel(_renderService, _editService, dialogService, undoRedoService)
-        {
-            IsDarkTheme = systemDark
-        };
-        _mainViewModel.ThemeChanged += ApplyTheme;
-
-        var mainWindow = new MainWindow(_mainViewModel);
+        var mainWindow = new MainWindow(systemDark);
         MainWindow = mainWindow;
         mainWindow.Show();
-
-        if (e.Args.Length > 0 && File.Exists(e.Args[0]))
-        {
-            await _mainViewModel.OpenFileFromPathAsync(e.Args[0]);
-        }
+        await mainWindow.OpenPathsAsync(e.Args.Where(File.Exists));
     }
 
-    private void ApplyTheme(bool useDarkTheme)
+    internal void ApplyTheme(bool useDarkTheme)
     {
-        if (Resources.MergedDictionaries.Count == 0)
+        if (Resources.MergedDictionaries.Count == 0) return;
+        Resources.MergedDictionaries[0] = new ResourceDictionary
         {
-            return;
-        }
-
-        Uri targetUri = useDarkTheme ? DarkThemeUri : LightThemeUri;
-        Resources.MergedDictionaries[0] = new ResourceDictionary { Source = targetUri };
+            Source = useDarkTheme ? DarkThemeUri : LightThemeUri
+        };
     }
 
     private static bool IsWindowsDarkModeEnabled()
@@ -73,17 +50,4 @@ public partial class App : Application
         }
     }
 
-    protected override void OnExit(ExitEventArgs e)
-    {
-        if (_mainViewModel is not null)
-        {
-            _mainViewModel.ThemeChanged -= ApplyTheme;
-            _mainViewModel.Dispose();
-        }
-
-        _renderService?.Dispose();
-        _editService?.Dispose();
-
-        base.OnExit(e);
-    }
 }

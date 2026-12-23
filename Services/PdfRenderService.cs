@@ -14,7 +14,8 @@ public sealed class PdfRenderService : IPdfRenderService
 {
     private const int MaxCachedPages = 12;
 
-    private readonly SemaphoreSlim _pdfiumLock = new(1, 1);
+    // PDFium is shared by all document tabs and must be entered serially.
+    private static readonly SemaphoreSlim _pdfiumLock = new(1, 1);
     private readonly object _cacheLock = new();
     private readonly Dictionary<(int PageIndex, int Dpi), LinkedListNode<CacheEntry>> _cacheMap = new();
     private readonly LinkedList<CacheEntry> _lruList = new();
@@ -258,6 +259,5 @@ public sealed class PdfRenderService : IPdfRenderService
 
         _disposed = true;
         ClearCache();
-        _pdfiumLock.Dispose();
     }
 }

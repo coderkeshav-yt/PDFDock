@@ -59,6 +59,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public event Action<bool>? ThemeChanged;
+    public event Func<string, Task>? OpenInNewTabRequested;
     public event Action<int>? ScrollThumbnailIntoViewRequested;
 
     public ObservableCollection<PageThumbnailItem> Thumbnails { get; } = [];
@@ -75,6 +76,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(TabTitle))]
     [NotifyPropertyChangedFor(nameof(PageIndicatorText))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveAsCommand))]
@@ -100,6 +102,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(TabTitle))]
     private bool _hasUnsavedChanges;
 
     [ObservableProperty]
@@ -242,6 +245,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public string ZoomPercentageText => $"{Math.Round(ZoomFactor * 100)}%";
 
+    public string TabTitle => (HasUnsavedChanges ? "* " : "") + (_document?.DisplayName ?? "Home");
+
     public string WindowTitle
     {
         get
@@ -357,13 +362,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanOpenFile))]
     private async Task OpenFileAsync()
     {
-        string? selectedPath = _dialogService.ShowOpenPdfDialog("Open PDF Document");
-        if (string.IsNullOrWhiteSpace(selectedPath))
-        {
-            return;
-        }
-
-        await OpenFileFromPathAsync(selectedPath);
+        IReadOnlyList<string> selectedPaths = _dialogService.ShowOpenMultiplePdfsDialog("Open PDF documents");
+        foreach (string path in selectedPaths)
+            await OpenFileFromPathAsync(path);
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenFile))]
@@ -429,6 +430,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             StatusMessage = $"Combined {selectedPaths.Count} PDFs ({PageCount} pages). Use Save to choose output file.";
             OnPropertyChanged(nameof(WindowTitle));
+            OnPropertyChanged(nameof(TabTitle));
 
             await RenderCurrentPageAsync();
             PreloadAdjacentThumbnails(0);
@@ -467,6 +469,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!string.Equals(Path.GetExtension(filePath), ".pdf", StringComparison.OrdinalIgnoreCase))
         {
             _dialogService.ShowError("Please select a valid PDF (.pdf) file.");
+            return;
+        }
+
+        if (HasDocument && OpenInNewTabRequested is { } openTab)
+        {
+            await openTab(filePath);
             return;
         }
 
@@ -514,6 +522,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             StatusMessage = $"Opened {_document.DisplayName} ({PageCount} {(PageCount == 1 ? "page" : "pages")})";
             OnPropertyChanged(nameof(WindowTitle));
+            OnPropertyChanged(nameof(TabTitle));
             RecordRecentFile(filePath);
 
             await RenderCurrentPageAsync();
@@ -613,6 +622,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _cleanUndoCount = _undoRedoService.UndoCount;
             HasUnsavedChanges = false;
             OnPropertyChanged(nameof(WindowTitle));
+            OnPropertyChanged(nameof(TabTitle));
             RecordRecentFile(destinationPath);
             StatusMessage = annotationsSnapshot.Count > 0
                 ? $"Flattened {annotationsSnapshot.Count} annotation(s) and saved to {destinationPath}"
@@ -1984,10 +1994,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    public void RefreshRecentFiles() => LoadRecentFiles();
+
     private void RecordRecentFile(string filePath)
     {
         try
         {
+            LoadRecentFiles();
             string fullPath = Path.GetFullPath(filePath);
             RecentFileItem? existing = RecentFiles.FirstOrDefault(
                 r => string.Equals(r.FilePath, fullPath, StringComparison.OrdinalIgnoreCase));
