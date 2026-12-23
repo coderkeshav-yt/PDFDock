@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using PDFDock.Models;
 using PDFDock.ViewModels;
 
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private bool _isCloseConfirmed;
+    private bool _isWheelPaging;
 
     private Canvas? _annotationCanvas;
     private bool _isDrawingHighlight;
@@ -145,12 +147,59 @@ public partial class MainWindow : Window
         _viewModel.UpdateViewportMetrics(width, dpi.DpiScaleX);
     }
 
-    private void PdfScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    private async void PdfScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
             _viewModel.AdjustZoomByWheel(e.Delta);
             e.Handled = true;
+            return;
+        }
+
+        if (!_viewModel.HasDocument || e.Delta == 0)
+        {
+            return;
+        }
+
+        if (_isWheelPaging)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        bool atTop = PdfScrollViewer.VerticalOffset <= 0.5;
+        bool atBottom = PdfScrollViewer.ScrollableHeight - PdfScrollViewer.VerticalOffset <= 0.5;
+        int direction = e.Delta < 0 && atBottom ? 1 : e.Delta > 0 && atTop ? -1 : 0;
+        int target = _viewModel.CurrentPageIndex + direction;
+        if (direction == 0 || target < 0 || target >= _viewModel.PageCount || _viewModel.IsBusy)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _isWheelPaging = true;
+        try
+        {
+            Task navigation = _viewModel.NavigateToPageAsync(target);
+            // The page dimensions change before rendering completes. Position the
+            // viewport after layout so upward paging lands at the previous page's end.
+            await Dispatcher.InvokeAsync(() =>
+            {
+                PdfScrollViewer.UpdateLayout();
+                if (direction > 0)
+                {
+                    PdfScrollViewer.ScrollToTop();
+                }
+                else
+                {
+                    PdfScrollViewer.ScrollToBottom();
+                }
+            }, DispatcherPriority.Loaded);
+            await navigation;
+        }
+        finally
+        {
+            _isWheelPaging = false;
         }
     }
 
